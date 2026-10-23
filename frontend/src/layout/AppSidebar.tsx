@@ -25,6 +25,7 @@ export function AppSidebar() {
   const editors = EDITORS.filter(match)
   return (
     <Sidebar>
+      <nav aria-label="Main menu" className="flex min-h-0 flex-1 flex-col">
       <SidebarHeader className="px-4 py-3">
         <div className="text-sm font-semibold">Form Layers</div>
         <div className="text-xs text-muted-foreground">Pydantic to shadcn forms</div>
@@ -79,6 +80,7 @@ export function AppSidebar() {
         </SidebarGroup>}
         {showcases.length + widgets.length + editors.length === 0 && <p className="px-4 py-2 text-sm text-muted-foreground">Nothing matches “{q}”.</p>}
       </SidebarContent>
+      </nav>
     </Sidebar>
   )
 }
