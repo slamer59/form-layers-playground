@@ -3,7 +3,6 @@ import type { ErrorSchema, RJSFSchema, UiSchema } from '@rjsf/utils'
 import validator from '@rjsf/validator-ajv8'
 import { useMemo } from 'react'
 import { deriveRjsf, type RjsfSpec } from './deriveRjsf'
-import './rjsf.css'
 
 export type FormError = { path: string[]; message: string }
 

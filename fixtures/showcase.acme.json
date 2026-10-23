@@ -1,0 +1,378 @@
+{
+  "schema": {
+    "description": "Every widget of the registry (layers.WIDGETS) once, with its default UI.\nTitles name the widget so each renderer's output can be compared side by side.",
+    "properties": {
+      "input_text": {
+        "default": "",
+        "title": "Input (text)",
+        "type": "string"
+      },
+      "input_number": {
+        "default": 42,
+        "title": "Input (number)",
+        "type": "integer"
+      },
+      "textarea": {
+        "default": "",
+        "title": "Textarea",
+        "type": "string"
+      },
+      "password": {
+        "default": "",
+        "title": "Password",
+        "type": "string"
+      },
+      "slider": {
+        "default": 30,
+        "maximum": 100,
+        "minimum": 0,
+        "title": "Slider",
+        "type": "integer"
+      },
+      "checkbox": {
+        "default": false,
+        "title": "Checkbox",
+        "type": "boolean"
+      },
+      "switch": {
+        "default": true,
+        "title": "Switch",
+        "type": "boolean"
+      },
+      "radio": {
+        "default": "medium",
+        "enum": [
+          "small",
+          "medium",
+          "large"
+        ],
+        "title": "Radio group",
+        "type": "string"
+      },
+      "select": {
+        "default": "fr",
+        "enum": [
+          "fr",
+          "de",
+          "es",
+          "it",
+          "nl",
+          "pt"
+        ],
+        "title": "Select",
+        "type": "string"
+      },
+      "combobox": {
+        "default": "python",
+        "enum": [
+          "python",
+          "typescript",
+          "rust",
+          "go",
+          "zig"
+        ],
+        "title": "Combobox",
+        "type": "string"
+      },
+      "checkboxes": {
+        "items": {
+          "enum": [
+            "red",
+            "green",
+            "blue"
+          ],
+          "type": "string"
+        },
+        "title": "Checkboxes",
+        "type": "array"
+      },
+      "multiselect": {
+        "items": {
+          "enum": [
+            "red",
+            "green",
+            "blue",
+            "yellow",
+            "black"
+          ],
+          "type": "string"
+        },
+        "title": "Multi-select",
+        "type": "array"
+      },
+      "date_": {
+        "default": null,
+        "title": "Date",
+        "format": "date",
+        "type": "string"
+      }
+    },
+    "title": "Showcase",
+    "type": "object"
+  },
+  "uischema": {
+    "type": "VerticalLayout",
+    "elements": [
+      {
+        "type": "Control",
+        "scope": "#/properties/input_text",
+        "options": {
+          "widget": "input",
+          "placeholder": "Type here"
+        }
+      },
+      {
+        "type": "Control",
+        "scope": "#/properties/input_number",
+        "options": {
+          "widget": "input"
+        }
+      },
+      {
+        "type": "Control",
+        "scope": "#/properties/textarea",
+        "options": {
+          "widget": "textarea"
+        }
+      },
+      {
+        "type": "Control",
+        "scope": "#/properties/password",
+        "options": {
+          "widget": "password"
+        }
+      },
+      {
+        "type": "Control",
+        "scope": "#/properties/slider",
+        "options": {
+          "widget": "slider"
+        }
+      },
+      {
+        "type": "Control",
+        "scope": "#/properties/checkbox",
+        "options": {
+          "widget": "checkbox"
+        }
+      },
+      {
+        "type": "Control",
+        "scope": "#/properties/switch",
+        "options": {
+          "widget": "switch"
+        }
+      },
+      {
+        "type": "Control",
+        "scope": "#/properties/radio",
+        "options": {
+          "widget": "radio"
+        }
+      },
+      {
+        "type": "Control",
+        "scope": "#/properties/select",
+        "options": {
+          "widget": "select"
+        }
+      },
+      {
+        "type": "Control",
+        "scope": "#/properties/combobox",
+        "options": {
+          "widget": "combobox"
+        }
+      },
+      {
+        "type": "Control",
+        "scope": "#/properties/checkboxes",
+        "options": {
+          "widget": "checkboxes"
+        }
+      },
+      {
+        "type": "Control",
+        "scope": "#/properties/multiselect",
+        "options": {
+          "widget": "multiselect"
+        }
+      },
+      {
+        "type": "Control",
+        "scope": "#/properties/date_",
+        "options": {
+          "widget": "date"
+        }
+      }
+    ]
+  },
+  "rjsf": {
+    "schema": {
+      "description": "Every widget of the registry (layers.WIDGETS) once, with its default UI.\nTitles name the widget so each renderer's output can be compared side by side.",
+      "properties": {
+        "input_text": {
+          "default": "",
+          "title": "Input (text)",
+          "type": "string"
+        },
+        "input_number": {
+          "default": 42,
+          "title": "Input (number)",
+          "type": "integer"
+        },
+        "textarea": {
+          "default": "",
+          "title": "Textarea",
+          "type": "string"
+        },
+        "password": {
+          "default": "",
+          "title": "Password",
+          "type": "string"
+        },
+        "slider": {
+          "default": 30,
+          "maximum": 100,
+          "minimum": 0,
+          "title": "Slider",
+          "type": "integer"
+        },
+        "checkbox": {
+          "default": false,
+          "title": "Checkbox",
+          "type": "boolean"
+        },
+        "switch": {
+          "default": true,
+          "title": "Switch",
+          "type": "boolean"
+        },
+        "radio": {
+          "default": "medium",
+          "enum": [
+            "small",
+            "medium",
+            "large"
+          ],
+          "title": "Radio group",
+          "type": "string"
+        },
+        "select": {
+          "default": "fr",
+          "enum": [
+            "fr",
+            "de",
+            "es",
+            "it",
+            "nl",
+            "pt"
+          ],
+          "title": "Select",
+          "type": "string"
+        },
+        "combobox": {
+          "default": "python",
+          "enum": [
+            "python",
+            "typescript",
+            "rust",
+            "go",
+            "zig"
+          ],
+          "title": "Combobox",
+          "type": "string"
+        },
+        "checkboxes": {
+          "items": {
+            "enum": [
+              "red",
+              "green",
+              "blue"
+            ],
+            "type": "string"
+          },
+          "title": "Checkboxes",
+          "type": "array",
+          "uniqueItems": true
+        },
+        "multiselect": {
+          "items": {
+            "enum": [
+              "red",
+              "green",
+              "blue",
+              "yellow",
+              "black"
+            ],
+            "type": "string"
+          },
+          "title": "Multi-select",
+          "type": "array",
+          "uniqueItems": true
+        },
+        "date_": {
+          "title": "Date",
+          "format": "date",
+          "type": "string"
+        }
+      },
+      "title": "Showcase",
+      "type": "object"
+    },
+    "uiSchema": {
+      "input_text": {
+        "ui:placeholder": "Type here"
+      },
+      "textarea": {
+        "ui:widget": "textarea"
+      },
+      "password": {
+        "ui:widget": "password"
+      },
+      "slider": {
+        "ui:widget": "range"
+      },
+      "checkbox": {
+        "ui:widget": "checkbox"
+      },
+      "switch": {
+        "ui:widget": "checkbox"
+      },
+      "radio": {
+        "ui:widget": "radio"
+      },
+      "select": {
+        "ui:widget": "select"
+      },
+      "combobox": {
+        "ui:widget": "select"
+      },
+      "checkboxes": {
+        "ui:widget": "checkboxes"
+      },
+      "multiselect": {
+        "ui:widget": "select"
+      },
+      "date_": {
+        "ui:widget": "date"
+      },
+      "ui:order": [
+        "input_text",
+        "input_number",
+        "textarea",
+        "password",
+        "slider",
+        "checkbox",
+        "switch",
+        "radio",
+        "select",
+        "combobox",
+        "checkboxes",
+        "multiselect",
+        "date_",
+        "*"
+      ]
+    }
+  }
+}

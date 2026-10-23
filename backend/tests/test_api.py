@@ -50,3 +50,10 @@ def test_code_schema_is_the_untightened_model(client):
     s = client.get("/api/forms/registration/code-schema").json()
     assert s["properties"]["age"]["minimum"] == 0 and "age" in s["required"]
     assert client.get("/api/forms/nope/code-schema").status_code == 404
+
+
+def test_showcase_has_one_field_per_registry_widget(client):
+    from app.forms.layers import WIDGETS
+    spec = client.get("/api/forms/showcase/globex/spec").json()
+    used = {e["options"]["widget"] for e in spec["uischema"]["elements"]}
+    assert used == set(WIDGETS)
