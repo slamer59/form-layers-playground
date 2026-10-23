@@ -4,6 +4,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { cn } from "@/lib/utils"
+import { useDetailsPanel } from "@/layout/details-panel"
 import { CodeBlock, DockPanel } from "@/layout/DockPanel"
 import {
   getCodeSchema, getOverlay, getSpec, saveOverlay, validate,
@@ -38,6 +40,7 @@ export type FormWorkbenchProps = {
 }
 
 export function FormWorkbench({ form, client, renderer: initial = "tanstack", lockRenderer, resettable, title, subtitle }: FormWorkbenchProps) {
+  const { open: detailsOpen } = useDetailsPanel()
   const [picked, setRenderer] = useState<Renderer>(initial)
   const renderer = lockRenderer ? initial : picked
   const [spec, setSpec] = useState<Spec | null>(null)
@@ -140,7 +143,7 @@ export function FormWorkbench({ form, client, renderer: initial = "tanstack", lo
   const activeTab = tabs.some((t) => t.id === tab) ? tab : "overlay"
 
   return (
-    <div className="flex w-full flex-col lg:flex-row" data-testid="form-workbench">
+    <div className={cn("flex w-full flex-col lg:flex-row", detailsOpen && "lg:pr-[24rem]")} data-testid="form-workbench">
       <section className="mx-auto min-w-0 w-full max-w-4xl flex-1 space-y-4 p-6">
         {(title || subtitle) && (
           <header>
@@ -186,7 +189,7 @@ export function FormWorkbench({ form, client, renderer: initial = "tanstack", lo
           </EditableForm>
         </div>
       </section>
-      <aside className="min-w-0 lg:sticky lg:top-0 lg:h-[calc(100svh-3rem)] lg:w-[24rem] lg:shrink-0">
+      <aside className="min-w-0">
         <DockPanel tabs={tabs} value={activeTab} onValueChange={setTab} />
       </aside>
     </div>

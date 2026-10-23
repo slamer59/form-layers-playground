@@ -1,6 +1,8 @@
-import { ChevronDown } from "lucide-react"
+import { ChevronDown, PanelRightClose } from "lucide-react"
 import { useEffect, useState, type ReactNode } from "react"
 import { Sidebar, SidebarContent, SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarHeader } from "@/components/ui/sidebar"
+import { Button } from "@/components/ui/button"
+import { useDetailsPanel, useRegisterDetailsPanel } from "@/layout/details-panel"
 import { cn } from "@/lib/utils"
 
 export type DockTab = { id: string; label: string; content: ReactNode }
@@ -17,6 +19,8 @@ export function DockPanel({ tabs, value }: {
   tabs: DockTab[]
   value?: string; onValueChange?: (id: string) => void; defaultTab?: string
 }) {
+  useRegisterDetailsPanel()
+  const panel = useDetailsPanel()
   const [open, setOpen] = useState<Record<string, boolean>>({})
   const isOpen = (id: string) => open[id] ?? OPEN_BY_DEFAULT.has(id)
   useEffect(() => {
@@ -25,11 +29,16 @@ export function DockPanel({ tabs, value }: {
     document.getElementById(`dock-${value}`)?.scrollIntoView?.({ block: "nearest" })
   }, [value])
 
+  if (!panel.open) return null
   return (
-    <Sidebar side="right" collapsible="none" className="h-full w-full border-l lg:w-[24rem]" aria-label="Details">
-      <SidebarHeader className="px-4 py-3">
-        <div className="text-sm font-semibold">Details</div>
-        <div className="text-xs text-muted-foreground">Inspector, overlay, value and specs</div>
+    // Full window height from the very top on wide screens, like the left menu; stacked under the form on narrow ones.
+    <Sidebar side="right" collapsible="none" className="h-svh w-full border-l lg:fixed lg:inset-y-0 lg:right-0 lg:z-30 lg:w-[24rem]" aria-label="Details">
+      <SidebarHeader className="flex-row items-start justify-between px-4 py-3">
+        <div>
+          <div className="text-sm font-semibold">Details</div>
+          <div className="text-xs text-muted-foreground">Inspector, overlay, value and specs</div>
+        </div>
+        <Button variant="ghost" size="icon-sm" aria-label="Hide details panel" onClick={() => panel.setOpen(false)}><PanelRightClose /></Button>
       </SidebarHeader>
       <SidebarContent>
         {tabs.map((t) => (
