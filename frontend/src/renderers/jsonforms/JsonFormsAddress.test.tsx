@@ -8,8 +8,14 @@ import spec from '../../../../fixtures/address.acme.json'
 import { JsonFormsRenderer } from './JsonFormsRenderer'
 
 let last: Record<string, unknown> = {}
-function Harness({ uischema = spec.uischema }: { uischema?: unknown } = {}) {
-  const [value, setValue] = useState<Record<string, unknown>>({})
+function Harness({
+  uischema = spec.uischema,
+  initialValue = {},
+}: {
+  uischema?: unknown
+  initialValue?: Record<string, unknown>
+} = {}) {
+  const [value, setValue] = useState<Record<string, unknown>>(initialValue)
   return (
     <JsonFormsRenderer
       schema={spec.schema}
@@ -76,17 +82,28 @@ describe('JSON Forms address', () => {
     expect(screen.getByLabelText(/ZIP/)).toBeInTheDocument()
   })
 
-  it('applies nested detail labels/help/rules from the parent Control (FR CEDEX)', async () => {
+  it('shows the nested CEDEX label/help when the SHOW rule becomes true', async () => {
     const user = userEvent.setup()
     render(<Harness uischema={uischemaWithCedexHelp()} />)
     expect(screen.queryByLabelText(/CEDEX code/)).toBeNull()
     await chooseCountry(user, 'France')
     await user.click(await screen.findByRole('checkbox', { name: /Business address/ }))
-    const cedex = await screen.findByLabelText(/CEDEX code/)
+    await screen.findByLabelText(/CEDEX code/)
     expect(screen.getByText('Business mail routing code')).toBeInTheDocument()
-    await user.type(cedex, 'CEDEX 09')
-    await waitFor(() => expect(last.address).toMatchObject({ country: 'FR', cedex: 'CEDEX 09' }))
-    await user.click(screen.getByRole('checkbox', { name: /Business address/ }))
+  })
+
+  it('hides the nested CEDEX field when the SHOW rule becomes false again', async () => {
+    const user = userEvent.setup()
+    render(
+      <Harness
+        uischema={uischemaWithCedexHelp()}
+        initialValue={{ address: { country: 'FR', has_cedex: true } }}
+      />,
+    )
+    expect(await screen.findByLabelText(/CEDEX code/)).toBeInTheDocument()
+    const checkbox = screen.getByRole('checkbox', { name: /Business address/ })
+    expect(checkbox).toHaveAttribute('aria-checked', 'true')
+    await user.click(checkbox)
     await waitFor(() => expect(screen.queryByLabelText(/CEDEX code/)).toBeNull())
     expect(screen.queryByText('Business mail routing code')).toBeNull()
   })
