@@ -7,6 +7,7 @@ import { DetailsPanelProvider, useDetailsPanel } from "@/layout/details-panel"
 import { AppSidebar } from "@/layout/AppSidebar"
 import { FormPage } from "@/pages/FormPage"
 import { Showcase } from "@/pages/Showcase"
+import { StepperPage } from "@/pages/StepperPage"
 import { WidgetPage } from "@/pages/WidgetPage"
 
 function TopBar() {
@@ -45,7 +46,8 @@ const home = createRoute({
 const showcase = createRoute({ getParentRoute: () => root, path: "/show-case-form/$renderer", component: Showcase })
 const widgetRoute = createRoute({ getParentRoute: () => root, path: "/widgets/$widget", component: WidgetPage })
 const formRoute = createRoute({ getParentRoute: () => root, path: "/f/$form/$client", component: FormPage })
-const router = createRouter({ routeTree: root.addChildren([home, showcase, widgetRoute, formRoute]) })
+const stepperRoute = createRoute({ getParentRoute: () => root, path: "/stepper/$variant", component: StepperPage })
+const router = createRouter({ routeTree: root.addChildren([home, showcase, widgetRoute, formRoute, stepperRoute]) })
 
 export default function App() {
   return <RouterProvider router={router} />
