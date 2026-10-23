@@ -28,3 +28,15 @@ def test_feedback_globex_required(store):
     r = to_rjsf(store.resolve("feedback", "globex"))
     assert "message" in r["schema"]["required"]
     assert r["uiSchema"]["topic"]["ui:widget"] == "select"
+
+
+def test_address_union_rjsf(store):
+    r = to_rjsf(store.resolve("address", "globex"))
+    ui = r["uiSchema"]["address"]
+    assert ui["country"] == {"ui:widget": "hidden"}
+    assert ui["postal_code"]["ui:placeholder"] == "75001" or ui["postal_code"]["ui:placeholder"]
+    assert ui["state"]["ui:widget"] == "select"
+    assert "ui:widget" not in ui
+    assert "discriminator" not in str(r["schema"])
+    assert r["schema"]["$defs"]["FrAddress"]["x-ui"]["layout"]
+    assert "ui:layout" not in r["uiSchema"]       # globex has no overlay rows

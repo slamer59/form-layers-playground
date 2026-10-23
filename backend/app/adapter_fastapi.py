@@ -7,7 +7,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, ValidationError
 
 from .forms.exporters import to_rjsf
-from .forms.layers import FormOverlay
+from .forms.layers import FormOverlay, validation_errors
 from .forms.store import OverlayStore, UnknownForm
 
 
@@ -48,8 +48,7 @@ def build_router(store: OverlayStore) -> APIRouter:
         try:
             rf.model.model_validate(body.values)
         except ValidationError as e:
-            return {"errors": [{"path": [str(p) for p in x["loc"]], "message": x["msg"]}
-                               for x in e.errors()]}
+            return {"errors": validation_errors(e, body.values)}
         return {"errors": []}
 
     @r.get("/overlays/{client}/{form}")

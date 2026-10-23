@@ -39,7 +39,29 @@ def _clean(node: Any) -> Any:
     return node
 
 
+def _union_ui(prop: dict, defs: dict) -> dict:
+    """uiSchema for the branches of a discriminated union: the tag field is hidden (the oneOf
+    selector sets it) and per-field widget/placeholder hints come from the branches' `x-ui`.
+    RJSF applies one uiSchema to whichever branch is selected, so same-named fields share it."""
+    out: dict[str, Any] = {prop["discriminator"]["propertyName"]: {"ui:widget": "hidden"}}
+    for member in prop["oneOf"]:
+        branch = defs.get(member.get("$ref", "").rsplit("/", 1)[-1], member)
+        for name, p in branch.get("properties", {}).items():
+            hints = p.get("x-ui", {})
+            entry: dict[str, Any] = {}
+            if widget := RJSF_WIDGETS.get(hints.get("widget")):
+                entry["ui:widget"] = widget
+            if hints.get("placeholder"):
+                entry["ui:placeholder"] = hints["placeholder"]
+            if entry and name not in out:
+                out[name] = entry
+    return out
+
+
 def to_rjsf(resolved: ResolvedForm) -> dict:
+    unions = {n: p for n, p in resolved.schema_["properties"].items()
+              if "oneOf" in p and "discriminator" in p}
+    defs = resolved.schema_.get("$defs", {})
     schema = _clean(copy.deepcopy(resolved.schema_))
     props: dict = schema.get("properties", {})
     required: list[str] = schema.get("required", [])
@@ -73,7 +95,7 @@ def to_rjsf(resolved: ResolvedForm) -> dict:
         opts = el.get("options", {})
         entry: dict[str, Any] = {}
         widget = RJSF_WIDGETS.get(opts.get("widget"))
-        if widget:
+        if widget and name not in unions:
             entry["ui:widget"] = widget
         if el.get("label"):
             entry["ui:title"] = el["label"]
@@ -84,6 +106,8 @@ def to_rjsf(resolved: ResolvedForm) -> dict:
         prop = props[name]
         if prop.get("type") == "array" and "enum" in prop.get("items", {}):
             prop["uniqueItems"] = True
+        if name in unions:
+            entry.update(_union_ui(unions[name], defs))
         if entry:
             ui[name] = entry
 

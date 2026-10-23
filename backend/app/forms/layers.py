@@ -234,6 +234,29 @@ class ResolvedForm(BaseModel):
     uischema: dict
 
 
+def validation_errors(exc: ValidationError, values: Any) -> list[dict]:
+    """Pydantic errors -> [{path, message}] with union tags dropped from the path.
+
+    A discriminated union reports ("address", "FR", "postal_code"); the UI addresses the same
+    field as ["address", "postal_code"]. A string segment that is not a key of the value being
+    walked (and is not the last one) is such a tag.
+    """
+    out = []
+    for e in exc.errors():
+        loc, path, cur = e["loc"], [], values
+        for i, seg in enumerate(loc):
+            last = i == len(loc) - 1
+            if isinstance(cur, dict) and seg not in cur and isinstance(seg, str) and not last:
+                continue
+            path.append(str(seg))
+            try:
+                cur = cur[seg]
+            except (KeyError, IndexError, TypeError):
+                cur = None
+        out.append({"path": path, "message": e["msg"]})
+    return out
+
+
 def _strip_none(tp):
     if get_origin(tp) in (Union, _types.UnionType):
         args = tuple(a for a in get_args(tp) if a is not type(None))

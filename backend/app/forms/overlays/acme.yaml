@@ -44,3 +44,10 @@ nasty:
       widget: multiselect
     mode:
       widget: radio
+address:
+  fields:
+    address:
+      span: 2
+      label: Delivery address
+  layout:
+  - {columns: 3, fields: [name, address]}

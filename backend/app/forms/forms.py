@@ -16,7 +16,7 @@ from datetime import date
 from enum import Enum
 from typing import Annotated, Literal, Optional, Union
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 
 def ui(**hints):
@@ -123,9 +123,76 @@ class Showcase(BaseModel):
     date_: date | None = Field(None, title="Date")
 
 
+# ---- address: a REAL discriminated union ------------------------------------ #
+# `address.country` picks the model; the server validates the selected branch only, so a US
+# zip on a FR address is an error at ["address", "postal_code"] (the union tag Pydantic puts
+# in `loc` is stripped by layers.validation_errors).
+#
+# Layout of a branch is a Layer-0 hint on the model itself (`x-ui.layout`, same row format as
+# FormOverlay.layout; per-field `span` in the field's x-ui). What stays OUT OF REACH of the
+# overlay machinery (layers.py only walks TOP-LEVEL fields): overlays can't relabel, hide,
+# require, re-widget or re-lay-out the inner fields (street, postal_code, ...), rules can't
+# test them, and `address` itself only gets a label/help/hidden/span. check_overlay and
+# resolve() pass the oneOf schema through untouched (like `payment` in `nasty`).
+def _branch(title: str, rows: list[dict]) -> ConfigDict:
+    return ConfigDict(title=title, json_schema_extra={"x-ui": {"layout": rows}})
+
+
+class FrAddress(BaseModel):
+    model_config = _branch("France", [{"columns": 2, "fields": ["postal_code", "city"]}])
+    country: Literal["FR"] = Field("FR", title="Country")
+    street: str = Field(min_length=1, title="Street", json_schema_extra=ui(placeholder="12 rue de Rivoli"))
+    postal_code: str = Field(pattern=r"^\d{5}$", title="Postal code", json_schema_extra=ui(placeholder="75001", span=1))
+    city: str = Field(min_length=1, title="City")
+
+
+class DeAddress(BaseModel):
+    model_config = _branch("Germany", [{"columns": 3, "fields": ["postal_code", "city"]}])
+    country: Literal["DE"] = Field("DE", title="Country")
+    street: str = Field(min_length=1, title="Street and number")
+    postal_code: str = Field(pattern=r"^\d{5}$", title="Postleitzahl", json_schema_extra=ui(placeholder="10115"))
+    city: str = Field(min_length=1, title="City", json_schema_extra=ui(span=2))
+
+
+UsState = Literal["CA", "NY", "TX", "WA", "FL", "IL"]
+
+
+class UsAddress(BaseModel):
+    model_config = _branch("United States", [{"columns": 2, "fields": ["city", "state"]},
+                                             {"columns": 2, "fields": ["zip"]}])
+    country: Literal["US"] = Field("US", title="Country")
+    street: str = Field(min_length=1, title="Street address")
+    city: str = Field(min_length=1, title="City")
+    state: UsState = Field(title="State", json_schema_extra=ui(widget="select"))
+    zip: str = Field(pattern=r"^\d{5}(-\d{4})?$", title="ZIP code", json_schema_extra=ui(placeholder="78701 or 78701-1234"))
+
+
+Prefecture = Literal["Tokyo", "Osaka", "Kyoto", "Hokkaido", "Fukuoka", "Aichi"]
+
+
+class JpAddress(BaseModel):
+    model_config = _branch("Japan", [{"columns": 2, "fields": ["postal_code", "prefecture"]},
+                                     {"columns": 2, "fields": ["city", "street"]}])
+    country: Literal["JP"] = Field("JP", title="Country")
+    prefecture: Prefecture = Field(title="Prefecture", json_schema_extra=ui(widget="select"))
+    city: str = Field(min_length=1, title="City")
+    street: str = Field(min_length=1, title="Street")
+    postal_code: str = Field(pattern=r"^\d{3}-\d{4}$", title="Postal code", json_schema_extra=ui(placeholder="150-0002"))
+
+
+AnyAddress = Annotated[Union[FrAddress, DeAddress, UsAddress, JpAddress], Field(discriminator="country")]
+
+
+class AddressBook(BaseModel):
+    name: str = Field(min_length=1, title="Name")
+    # widget=select: the country is picked in a Select, only that country's sub-form shows
+    address: AnyAddress = Field(title="Address", json_schema_extra=ui(widget="select"))
+
+
 FORMS: dict[str, type[BaseModel]] = {
     "showcase": Showcase,
     "registration": Registration,
     "feedback": Feedback,
     "nasty": Nasty,
+    "address": AddressBook,
 }

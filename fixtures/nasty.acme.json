@@ -607,6 +607,11 @@
       "title": {
         "ui:help": "3 to 40 characters"
       },
+      "payment": {
+        "kind": {
+          "ui:widget": "hidden"
+        }
+      },
       "tags": {
         "ui:widget": "select"
       },
