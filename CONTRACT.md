@@ -1,13 +1,13 @@
 # Contract (transport-agnostic; no OpenAPI/GraphQL types anywhere in our code)
 
-Server → UI, per (form, client):  `{ schema, uischema, version }`
+Server → UI, per (form, client):  `{ schema, uischema, rjsf, version }`
 - `schema`  : JSON Schema 2020-12 from Pydantic `model_json_schema()` (after `resolve()`).
-- `uischema`: JSON Forms-style `{type:"VerticalLayout", elements:[{type:"Control", scope:"#/properties/x", label?, options:{widget,help?,placeholder?}, rule?:{effect:"SHOW", condition:{scope:"#", schema}}}]}`.
+- `uischema`: JSON Forms-style `{type:"VerticalLayout", elements:[{type:"Control", scope:"#/properties/x", label?, options:{widget,help?,placeholder?,detail?}, rule?:{effect:"SHOW", condition:{scope:"#", schema}}}]}`. Nested overlays put their Controls in `options.detail` (`{type:"VerticalLayout", elements:[...]}`).
 - Validation errors: `[{ path: string[], message: string }]`.
 
 Renderer props (every renderer): `{ schema, uischema, value, onChange, errors }`.
 API client interface (frontend/src/lib/api.ts): getSpec(form,client), listForms(), validate(form,client,values), saveOverlay(client,form,overlay).
-Sample specs: `fixtures/registration.{acme,globex}.json` (regenerate with the backend once it exists).
+Sample specs: `fixtures/<form>.<client>.json` (regenerate with `bun run fixtures`).
 
 ## Layout (overlay format, added after the first version)
 Overlay YAML (per client, per form):
@@ -50,3 +50,7 @@ CI (`bun run test`, `bun run build`) remains the source of truth; the hook is a 
 ## Accessibility
 
 `cd frontend && bun run a11y` (or `bun run a11y` at the root) scans every page in Chromium with axe-core (colour contrast included), plain, in edit mode, and in edit mode with a field selected. It needs the dev servers up (`bun run dev`); `BASE_URL` overrides `http://localhost:5173`; `--json` prints a machine-readable summary on stdout. Exit code 1 on any serious/critical violation. It is not part of `bun run test` because it needs running servers. `bunx vitest run src/a11y` checks each renderer with vitest-axe (no servers needed).
+
+## Documentation
+
+Long form, kept next to the code: `docs/README.md` (index), `docs/architecture.md` (layers, resolve pipeline, derived models, DB seam), `docs/overlays.md` (format, nested keys, limits and alternatives), `docs/ui.md` (renderers, discriminators, editor flow, accessibility), `docs/operations.md` (commands, hook, fixtures, troubleshooting).
