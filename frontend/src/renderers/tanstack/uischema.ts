@@ -207,6 +207,17 @@ export function buildDisplaySchema(
 		parent.properties = next;
 	}
 
+	// form_layers lists every visible top-level property; one it leaves out is hidden by an overlay
+	// (JSON Forms and RJSF drop it the same way). Nested properties are not covered by the uischema.
+	const listed = new Set(
+		flattenControls(ui)
+			.map(({ control }) => scopeToPath(control.scope)[0])
+			.filter((k): k is string => typeof k === "string"),
+	);
+	if (listed.size > 0 && out.properties) {
+		for (const k of Object.keys(out.properties)) if (!listed.has(k)) delete out.properties[k];
+	}
+
 	for (const hidden of hiddenPaths) {
 		const path = hidden.split("/");
 		const parent = parentOf(out, path, schema);

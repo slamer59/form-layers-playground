@@ -58,7 +58,7 @@ export function FieldInspectorPanel({
   return (
     // Non-modal: the form behind the panel stays usable, so you can pick another field while editing.
     <Sheet open={open} onOpenChange={onOpenChange} modal={false}>
-      <SheetContent side="right" showCloseButton className="overflow-y-auto sm:max-w-sm" data-testid="field-inspector">
+      <SheetContent side="right" showCloseButton showOverlay={false} className="overflow-y-auto sm:max-w-sm" data-testid="field-inspector">
         <SheetHeader>
           <SheetTitle className="font-mono">{fieldKey}</SheetTitle>
           <SheetDescription>
@@ -105,7 +105,7 @@ export function FieldInspectorPanel({
                 ))}
               </SelectContent>
             </Select>
-            <FieldDescription>{allowedWidgets(prop).length} widgets can render a {kind}.</FieldDescription>
+            <FieldDescription>Widgets that can show {kind}: {allowedWidgets(prop).length}.</FieldDescription>
           </Field>
 
           {numeric && (
@@ -160,7 +160,7 @@ export function FieldInspectorPanel({
           {controllers && onDependencyChange && (
             <Field>
               <FieldLabel>Depends on another field</FieldLabel>
-              <Select value={dependency?.when ?? "__always"}
+              <Select value={dependency?.when ?? "__always"} items={[{ value: "__always", label: "Always shown" }, ...(controllers ?? []).map((c) => ({ value: c.key, label: `Only when "${c.label}" is…` }))]}
                 onValueChange={(v) => onDependencyChange(v === "__always" ? null : { when: v as string, eq: dependency?.eq ?? true, require: dependency?.require ?? false })}>
                 <SelectTrigger className="w-full" aria-label="Depends on"><SelectValue /></SelectTrigger>
                 <SelectContent>
@@ -170,7 +170,7 @@ export function FieldInspectorPanel({
               </Select>
               {dependency && (
                 <div className="flex flex-col gap-2">
-                  <Select value={String(dependency.eq)} onValueChange={(v) => onDependencyChange({ ...dependency, eq: v === "true" })}>
+                  <Select value={String(dependency.eq)} items={[{ value: "true", label: "ticked" }, { value: "false", label: "not ticked" }]} onValueChange={(v) => onDependencyChange({ ...dependency, eq: v === "true" })}>
                     <SelectTrigger className="w-full" aria-label="Condition value"><SelectValue /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="true">ticked</SelectItem>
