@@ -625,6 +625,66 @@ def _apply_layouts(schema: dict, overlay: FormOverlay) -> None:
                             field["x-ui"] = {**field.get("x-ui", {}), "span": span}
 
 
+def _flatten_unions(schema: dict) -> set[str]:
+    """Edit mode: a discriminated union becomes one object holding every branch's fields, so the
+    renderers display all variations stacked instead of picking the branch of the current value.
+    Returns the top-level properties whose union widget must be dropped (it no longer applies)."""
+    defs = schema.get("$defs", {})
+
+    def deref(node):
+        for _ in range(20):
+            if not isinstance(node, dict) or "$ref" not in node:
+                break
+            target = defs.get(str(node["$ref"]).rsplit("/", 1)[-1])
+            if not isinstance(target, dict):
+                break
+            node = {**target, **{k: v for k, v in node.items() if k != "$ref"}}
+        return node
+
+    def merge(union: dict) -> dict:
+        properties: dict = {}
+        required: list[str] = []
+        for member in union.get("oneOf") or []:
+            branch = deref(member)
+            for name, val in (branch.get("properties") or {}).items():
+                properties.setdefault(name, val)
+            for name in branch.get("required") or []:
+                if name not in required:
+                    required.append(name)
+        out: dict = {"type": "object", "properties": properties}
+        for key in ("title", "description"):
+            if union.get(key):
+                out[key] = union[key]
+        if required:
+            out["required"] = required
+        return out
+
+    flattened: set[str] = set()
+
+    def walk(node, top: bool = False):
+        if not isinstance(node, dict):
+            return
+        props = node.get("properties")
+        if isinstance(props, dict):
+            for name, raw in list(props.items()):
+                sub = deref(raw)
+                if isinstance(sub, dict) and "oneOf" in sub and "discriminator" in sub:
+                    props[name] = merge(sub)
+                    if top:
+                        flattened.add(name)
+                    walk(props[name])
+                else:
+                    walk(raw)
+        for key in ("oneOf", "anyOf", "allOf"):
+            branches = node.get(key)
+            if isinstance(branches, list):
+                for branch in branches:
+                    walk(branch)
+
+    walk(schema, top=True)
+    return flattened
+
+
 def resolve(base: type[BaseModel], overlay: FormOverlay, name: str = "", show_hidden: bool = False) -> ResolvedForm:
     if errors := check_overlay(base, overlay):
         raise ValueError(f"Invalid overlay for {base.__name__}: {errors}")
@@ -643,6 +703,7 @@ def resolve(base: type[BaseModel], overlay: FormOverlay, name: str = "", show_hi
         props[k] = _flatten_optional(props[k])
 
     _apply_layouts(schema, overlay)
+    flattened = _flatten_unions(schema) if show_hidden else set()
     nested_scopes = {scope[0] for scope in map(_row_scope, overlay.layout or []) if len(scope) == 1}
 
     conds = []
@@ -669,7 +730,8 @@ def resolve(base: type[BaseModel], overlay: FormOverlay, name: str = "", show_hi
         control: dict = {"type": "Control", "scope": f"#/properties/{fname}"}
         if fo.label:
             control["label"] = fo.label
-        options = {"widget": fo.widget or hints.get("widget") or default_widget(props[fname])}
+        # A flattened union is a plain object now: its union widget would render nothing useful.
+        options = {} if fname in flattened else {"widget": fo.widget or hints.get("widget") or default_widget(props[fname])}
         for key in ("help", "placeholder"):
             if val := getattr(fo, key) or hints.get(key):
                 options[key] = val
@@ -694,6 +756,17 @@ def resolve(base: type[BaseModel], overlay: FormOverlay, name: str = "", show_hi
         if key in shown_when and not show_hidden:
             nc["rule"] = _show_rule(shown_when[key])
         nested.setdefault(path[0], []).append(nc)
+    if show_hidden:
+        # Every rendered nested property needs a Control so mapField can index its dotted key.
+        for fname, control in controls.items():
+            node = (schema.get("properties") or {}).get(fname)
+            if not isinstance(node, dict) or node.get("type") != "object":
+                continue
+            seen = {c.get("scope") for c in nested.get(fname, [])}
+            for child in (node.get("properties") or {}):
+                scope = f"#/properties/{fname}/properties/{child}"
+                if scope not in seen:
+                    nested.setdefault(fname, []).append({"type": "Control", "scope": scope, "options": {}})
     for top, elements in nested.items():
         controls[top]["options"]["detail"] = {"type": "VerticalLayout", "elements": elements}
 
