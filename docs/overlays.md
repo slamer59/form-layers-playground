@@ -20,12 +20,18 @@ registration:
     - when: [{field: has_allergies, op: eq, value: true}]
       show: [allergies]
       require: [allergies]
-  nested_layouts:              # rows for a nested object / union, fields relative to the parent
-    address:
-      - {columns: 2, fields: [postal_code, city]}
-      - {columns: 2, fields: [state, zip]}
-    billing_address:
-      - {columns: 1, fields: [street]}
+```
+
+Nested objects and union branches use the **same** `layout` list with dotted keys; a row has one
+scope (all its fields share the same parent):
+
+```yaml
+address:
+  layout:
+    - {columns: 2, fields: [name, address]}                       # top-level row
+    - {columns: 2, fields: [address.postal_code, address.city]}   # address sublayout
+    - {columns: 2, fields: [address.has_cedex, address.cedex]}
+    - {columns: 1, fields: [billing_address.street]}              # billing_address sublayout
 ```
 
 `FieldOverlay`: `label`, `help`, `placeholder`, `widget`, `hidden`, `span`, `required`, `choices`,
@@ -45,8 +51,10 @@ fields visible only when it holds; `require` lists fields required when it holds
 - `choices` must be a non-empty subset of the enum;
 - `min`/`max` cannot be looser than the code limits;
 - a `span` cannot exceed its row's columns;
-- `nested_layouts` parents must resolve to an object/union, their fields must exist in at least one
-  branch, and a field may appear only once per parent;
+- a layout row must hold one scope: all fields top-level, or all sharing one parent
+  (`address.*`); mixing scopes, or mixing top-level with dotted, is refused;
+- a dotted row field must exist in at least one branch of its parent, and appear only once per
+  scope (the same leaf may exist under two parents);
 - rule conditions must sit at one object level, and targets at or below it.
 
 `GET /api/forms/{form}/code-schema` is the untightened baseline the inspector compares against.
@@ -69,8 +77,9 @@ address:
 What works for a dotted key: `label`, `help`, `placeholder`, `widget`, `hidden`, `span`, and — through
 a derived model per path — `required`, `choices`, `min`, `max`. `layers.resolve` emits nested
 `options.detail` Controls so every renderer can apply labels and SHOW rules inside the branch.
-`nested_layouts` rows are filtered per branch and written to each branch object's `x-ui.layout`
-(plus per-field `x-ui.span`), which is what all three renderers already read.
+Layout rows with dotted keys are filtered per branch (fields the branch lacks are dropped, emptied
+rows removed, unlisted branch fields appended one per row) and written to that branch object's
+`x-ui.layout`, with per-field `x-ui.span`. That is what all three renderers already read.
 
 ## What stays out of reach, and the alternatives
 
@@ -82,12 +91,11 @@ a derived model per path — `required`, `choices`, `min`, `max`. `layers.resolv
      Costs per-renderer branch detail merging and branch-scoped rules.
    - Cheaper: put the branch-specific label in the branch model's Layer-0 `x-ui`.
 
-2. **Nested layouts are shared by the whole parent, and order stays top-level.**
-   `nested_layouts: {address: [...]}` gives rows to every branch of that union; a row may list a
-   field only one branch declares (others ignore it). Spans come from
-   `overlay.fields["address.cedex"].span` and are applied per branch. A layer replaces only the
-   parents it names; other parents keep lower layers. Still missing: a layout for one branch alone
-   (`nested_layouts["address.US"]`) and nested `order`; both fit the same map if needed.
+2. **A nested row applies to every branch of its parent, and order stays top-level.**
+   `address.state` is dropped on non-US branches; one row can therefore describe a layout for all
+   branches. Spans come from `overlay.fields["address.cedex"].span` and are applied per branch.
+   Still missing: a layout for one branch alone (e.g. `address.US.*` as a distinct scope) and nested
+   `order`. The row format already carries the scope, so both would extend it without a new key.
 
 3. **Rule conditions must stay at one object level; targets must sit at or below it.**
    - This is a `check_overlay`/`_wrap` restriction, not a renderer one: a rule condition has an

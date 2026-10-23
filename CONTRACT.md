@@ -16,14 +16,14 @@ Overlay YAML (per client, per form):
       - {columns: 3, fields: [age, has_allergies, comment]}
     fields:
       age: {span: 2}              # width in cells, 1..columns of its row (check_overlay refuses wider)
-Nested objects/unions get their own rows with `nested_layouts: {<dotted parent>: [rows]}`, fields relative
-to the parent (a row may name a field only one union branch declares; other branches skip it). Per-field
-spans for nested fields come from `fields: {"address.cedex": {span: 2}}`. A layer replaces only the parents
-it names. `resolve()` filters the rows per branch and writes them into that branch's `x-ui.layout`, which
-every renderer reads. Resolved uischema with a layout is
+Nested objects/unions use the SAME `layout` list with dotted fields; a row has one scope (all fields
+top-level, or all sharing one parent). Per-field spans come from `fields: {"address.cedex": {span: 2}}`.
+`resolve()` filters dotted rows per branch (dropping fields the branch lacks and emptied rows, appending
+unlisted branch fields one per row) and writes them into that branch's `x-ui.layout`, which every renderer
+reads; top-level rows drive the top-level uischema. A layer replaces the whole layout. Resolved uischema with a layout is
 `VerticalLayout > HorizontalLayout{options:{columns, spans}} > Control`; without a layout it is the flat
 `VerticalLayout` described above. Rows collapse to one column under 561px in every renderer.
-Discriminated unions: the model hints `x-ui.layout` per branch; overlays reach nested fields with dotted keys (`address.cedex`), shared by every branch declaring the field (order/layout stay top-level).
+Discriminated unions: the model hints `x-ui.layout` per branch; overlays reach nested fields with dotted keys (`address.cedex`), shared by every branch declaring the field. `order` stays top-level; layout rows may be dotted.
 
 ## Catalogue endpoints (the Python side publishes the choices)
 GET /api/types                  every type: default_widget, widgets, overlay properties, status editable|limited
