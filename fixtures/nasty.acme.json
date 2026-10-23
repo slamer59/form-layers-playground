@@ -1,0 +1,644 @@
+{
+  "schema": {
+    "$defs": {
+      "Address": {
+        "properties": {
+          "street": {
+            "minLength": 1,
+            "title": "Street",
+            "type": "string"
+          },
+          "zip": {
+            "pattern": "^\\d{5}$",
+            "title": "Zip",
+            "type": "string"
+          }
+        },
+        "required": [
+          "street",
+          "zip"
+        ],
+        "title": "Address",
+        "type": "object"
+      },
+      "Card": {
+        "properties": {
+          "kind": {
+            "const": "card",
+            "default": "card",
+            "title": "Kind",
+            "type": "string"
+          },
+          "number": {
+            "maxLength": 19,
+            "minLength": 12,
+            "title": "Number",
+            "type": "string"
+          }
+        },
+        "required": [
+          "number"
+        ],
+        "title": "Card",
+        "type": "object"
+      },
+      "Cash": {
+        "properties": {
+          "kind": {
+            "const": "cash",
+            "default": "cash",
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "title": "Cash",
+        "type": "object"
+      },
+      "Color": {
+        "enum": [
+          "red",
+          "green",
+          "blue"
+        ],
+        "title": "Color",
+        "type": "string"
+      },
+      "Iban": {
+        "properties": {
+          "kind": {
+            "const": "iban",
+            "default": "iban",
+            "title": "Kind",
+            "type": "string"
+          },
+          "iban": {
+            "maxLength": 34,
+            "minLength": 15,
+            "title": "Iban",
+            "type": "string"
+          }
+        },
+        "required": [
+          "iban"
+        ],
+        "title": "Iban",
+        "type": "object"
+      },
+      "Item": {
+        "properties": {
+          "sku": {
+            "title": "Sku",
+            "type": "string"
+          },
+          "qty": {
+            "default": 1,
+            "maximum": 99,
+            "minimum": 1,
+            "title": "Qty",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "sku"
+        ],
+        "title": "Item",
+        "type": "object"
+      },
+      "TreeNode": {
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "children": {
+            "default": [],
+            "items": {
+              "$ref": "#/$defs/TreeNode"
+            },
+            "title": "Children",
+            "type": "array"
+          }
+        },
+        "required": [
+          "label"
+        ],
+        "title": "TreeNode",
+        "type": "object"
+      }
+    },
+    "properties": {
+      "title": {
+        "maxLength": 40,
+        "minLength": 3,
+        "title": "Title",
+        "type": "string"
+      },
+      "address": {
+        "$ref": "#/$defs/Address"
+      },
+      "billing_address": {
+        "default": null,
+        "$ref": "#/$defs/Address"
+      },
+      "payment": {
+        "discriminator": {
+          "mapping": {
+            "card": "#/$defs/Card",
+            "cash": "#/$defs/Cash",
+            "iban": "#/$defs/Iban"
+          },
+          "propertyName": "kind"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/$defs/Card"
+          },
+          {
+            "$ref": "#/$defs/Iban"
+          },
+          {
+            "$ref": "#/$defs/Cash"
+          }
+        ],
+        "title": "Payment"
+      },
+      "items": {
+        "items": {
+          "$ref": "#/$defs/Item"
+        },
+        "title": "Items",
+        "type": "array"
+      },
+      "tags": {
+        "items": {
+          "enum": [
+            "a",
+            "b"
+          ],
+          "type": "string"
+        },
+        "title": "Tags",
+        "type": "array"
+      },
+      "scores": {
+        "additionalProperties": {
+          "type": "integer"
+        },
+        "title": "Scores",
+        "type": "object"
+      },
+      "color": {
+        "$ref": "#/$defs/Color",
+        "default": "red"
+      },
+      "mode": {
+        "default": "fast",
+        "enum": [
+          "fast",
+          "slow"
+        ],
+        "title": "Mode",
+        "type": "string"
+      },
+      "quantity": {
+        "default": 1,
+        "maximum": 5,
+        "minimum": 1,
+        "title": "Quantity",
+        "type": "integer"
+      },
+      "code": {
+        "default": "",
+        "maxLength": 8,
+        "pattern": "^[A-Z]*$",
+        "title": "Code",
+        "type": "string"
+      },
+      "has_notes": {
+        "default": false,
+        "title": "Has Notes",
+        "type": "boolean"
+      },
+      "notes": {
+        "default": null,
+        "title": "Notes",
+        "type": "string"
+      },
+      "tree": {
+        "$ref": "#/$defs/TreeNode"
+      }
+    },
+    "required": [
+      "title",
+      "address",
+      "payment"
+    ],
+    "title": "Nasty__acme",
+    "type": "object"
+  },
+  "uischema": {
+    "type": "VerticalLayout",
+    "elements": [
+      {
+        "type": "Control",
+        "scope": "#/properties/title",
+        "options": {
+          "widget": "input",
+          "help": "3 to 40 characters"
+        }
+      },
+      {
+        "type": "Control",
+        "scope": "#/properties/address",
+        "options": {
+          "widget": "input"
+        }
+      },
+      {
+        "type": "Control",
+        "scope": "#/properties/billing_address",
+        "options": {
+          "widget": "input"
+        }
+      },
+      {
+        "type": "Control",
+        "scope": "#/properties/payment",
+        "options": {
+          "widget": "input"
+        }
+      },
+      {
+        "type": "Control",
+        "scope": "#/properties/items",
+        "options": {
+          "widget": "input"
+        }
+      },
+      {
+        "type": "Control",
+        "scope": "#/properties/tags",
+        "options": {
+          "widget": "multiselect"
+        }
+      },
+      {
+        "type": "Control",
+        "scope": "#/properties/scores",
+        "options": {
+          "widget": "input"
+        }
+      },
+      {
+        "type": "Control",
+        "scope": "#/properties/color",
+        "options": {
+          "widget": "input"
+        }
+      },
+      {
+        "type": "Control",
+        "scope": "#/properties/mode",
+        "options": {
+          "widget": "radio"
+        }
+      },
+      {
+        "type": "Control",
+        "scope": "#/properties/quantity",
+        "options": {
+          "widget": "slider"
+        }
+      },
+      {
+        "type": "Control",
+        "scope": "#/properties/code",
+        "options": {
+          "widget": "input"
+        }
+      },
+      {
+        "type": "Control",
+        "scope": "#/properties/has_notes",
+        "options": {
+          "widget": "checkbox"
+        }
+      },
+      {
+        "type": "Control",
+        "scope": "#/properties/notes",
+        "options": {
+          "widget": "textarea"
+        },
+        "rule": {
+          "effect": "SHOW",
+          "condition": {
+            "scope": "#",
+            "schema": {
+              "properties": {
+                "has_notes": {
+                  "const": true
+                }
+              },
+              "required": [
+                "has_notes"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "type": "Control",
+        "scope": "#/properties/tree",
+        "options": {
+          "widget": "input"
+        }
+      }
+    ]
+  },
+  "rjsf": {
+    "schema": {
+      "$defs": {
+        "Address": {
+          "properties": {
+            "street": {
+              "minLength": 1,
+              "title": "Street",
+              "type": "string"
+            },
+            "zip": {
+              "pattern": "^\\d{5}$",
+              "title": "Zip",
+              "type": "string"
+            }
+          },
+          "required": [
+            "street",
+            "zip"
+          ],
+          "title": "Address",
+          "type": "object"
+        },
+        "Card": {
+          "properties": {
+            "kind": {
+              "const": "card",
+              "default": "card",
+              "title": "Kind",
+              "type": "string"
+            },
+            "number": {
+              "maxLength": 19,
+              "minLength": 12,
+              "title": "Number",
+              "type": "string"
+            }
+          },
+          "required": [
+            "number"
+          ],
+          "title": "Card",
+          "type": "object"
+        },
+        "Cash": {
+          "properties": {
+            "kind": {
+              "const": "cash",
+              "default": "cash",
+              "title": "Kind",
+              "type": "string"
+            }
+          },
+          "title": "Cash",
+          "type": "object"
+        },
+        "Color": {
+          "enum": [
+            "red",
+            "green",
+            "blue"
+          ],
+          "title": "Color",
+          "type": "string"
+        },
+        "Iban": {
+          "properties": {
+            "kind": {
+              "const": "iban",
+              "default": "iban",
+              "title": "Kind",
+              "type": "string"
+            },
+            "iban": {
+              "maxLength": 34,
+              "minLength": 15,
+              "title": "Iban",
+              "type": "string"
+            }
+          },
+          "required": [
+            "iban"
+          ],
+          "title": "Iban",
+          "type": "object"
+        },
+        "Item": {
+          "properties": {
+            "sku": {
+              "title": "Sku",
+              "type": "string"
+            },
+            "qty": {
+              "default": 1,
+              "maximum": 99,
+              "minimum": 1,
+              "title": "Qty",
+              "type": "integer"
+            }
+          },
+          "required": [
+            "sku"
+          ],
+          "title": "Item",
+          "type": "object"
+        },
+        "TreeNode": {
+          "properties": {
+            "label": {
+              "title": "Label",
+              "type": "string"
+            },
+            "children": {
+              "default": [],
+              "items": {
+                "$ref": "#/$defs/TreeNode"
+              },
+              "title": "Children",
+              "type": "array"
+            }
+          },
+          "required": [
+            "label"
+          ],
+          "title": "TreeNode",
+          "type": "object"
+        }
+      },
+      "properties": {
+        "title": {
+          "maxLength": 40,
+          "minLength": 3,
+          "title": "Title",
+          "type": "string"
+        },
+        "address": {
+          "$ref": "#/$defs/Address"
+        },
+        "billing_address": {
+          "$ref": "#/$defs/Address"
+        },
+        "payment": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Card"
+            },
+            {
+              "$ref": "#/$defs/Iban"
+            },
+            {
+              "$ref": "#/$defs/Cash"
+            }
+          ],
+          "title": "Payment"
+        },
+        "items": {
+          "items": {
+            "$ref": "#/$defs/Item"
+          },
+          "title": "Items",
+          "type": "array"
+        },
+        "tags": {
+          "items": {
+            "enum": [
+              "a",
+              "b"
+            ],
+            "type": "string"
+          },
+          "title": "Tags",
+          "type": "array",
+          "uniqueItems": true
+        },
+        "scores": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "title": "Scores",
+          "type": "object"
+        },
+        "color": {
+          "$ref": "#/$defs/Color",
+          "default": "red"
+        },
+        "mode": {
+          "default": "fast",
+          "enum": [
+            "fast",
+            "slow"
+          ],
+          "title": "Mode",
+          "type": "string"
+        },
+        "quantity": {
+          "default": 1,
+          "maximum": 5,
+          "minimum": 1,
+          "title": "Quantity",
+          "type": "integer"
+        },
+        "code": {
+          "default": "",
+          "maxLength": 8,
+          "pattern": "^[A-Z]*$",
+          "title": "Code",
+          "type": "string"
+        },
+        "has_notes": {
+          "default": false,
+          "title": "Has Notes",
+          "type": "boolean"
+        },
+        "tree": {
+          "$ref": "#/$defs/TreeNode"
+        }
+      },
+      "required": [
+        "title",
+        "address",
+        "payment"
+      ],
+      "title": "Nasty__acme",
+      "type": "object",
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "has_notes": {
+                "const": true
+              }
+            },
+            "required": [
+              "has_notes"
+            ]
+          },
+          "then": {
+            "properties": {
+              "notes": {
+                "title": "Notes",
+                "type": "string"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "uiSchema": {
+      "title": {
+        "ui:help": "3 to 40 characters"
+      },
+      "tags": {
+        "ui:widget": "select"
+      },
+      "mode": {
+        "ui:widget": "radio"
+      },
+      "quantity": {
+        "ui:widget": "range"
+      },
+      "has_notes": {
+        "ui:widget": "checkbox"
+      },
+      "notes": {
+        "ui:widget": "textarea"
+      },
+      "ui:order": [
+        "title",
+        "address",
+        "billing_address",
+        "payment",
+        "items",
+        "tags",
+        "scores",
+        "color",
+        "mode",
+        "quantity",
+        "code",
+        "has_notes",
+        "notes",
+        "tree",
+        "*"
+      ]
+    }
+  }
+}

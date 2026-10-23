@@ -1,0 +1,16 @@
+registration:
+  fields:
+    email:     {required: true, label: "Work email"}
+    age:       {min: 18, widget: slider}
+    allergies: {choices: [gluten, peanuts], widget: multiselect}
+    comment:   {hidden: true}
+  order: [name, email, age, has_allergies, allergies]
+feedback:
+  fields:
+    rating: {min: 3, widget: slider, label: "How did we do?"}
+    message: {placeholder: "Tell us more"}
+nasty:
+  fields:
+    quantity: {max: 5, widget: slider}
+    tags: {choices: [a, b], widget: multiselect}
+    mode: {widget: radio}

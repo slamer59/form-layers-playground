@@ -1,0 +1,17 @@
+# Product defaults: apply to every client. Keyed by form name.
+registration:
+  rules:
+    - when: [{field: has_allergies, op: eq, value: true}]
+      show: [allergies]
+      require: [allergies]
+feedback:
+  rules:
+    - when: [{field: contact_me, op: eq, value: true}]
+      show: [email]
+      require: [email]
+nasty:
+  fields:
+    title: {help: "3 to 40 characters"}
+  rules:
+    - when: [{field: has_notes, op: eq, value: true}]
+      show: [notes]

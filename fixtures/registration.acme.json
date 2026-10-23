@@ -130,5 +130,113 @@
         }
       }
     ]
+  },
+  "rjsf": {
+    "schema": {
+      "properties": {
+        "name": {
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "email": {
+          "title": "Email",
+          "type": "string"
+        },
+        "age": {
+          "maximum": 120,
+          "minimum": 18,
+          "title": "Age",
+          "type": "integer"
+        },
+        "has_allergies": {
+          "default": false,
+          "title": "I have allergies",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "name",
+        "email",
+        "age"
+      ],
+      "title": "Registration__acme",
+      "type": "object",
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "has_allergies": {
+                "const": true
+              }
+            },
+            "required": [
+              "has_allergies"
+            ]
+          },
+          "then": {
+            "required": [
+              "allergies"
+            ],
+            "properties": {
+              "allergies": {
+                "minItems": 1
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "has_allergies": {
+                "const": true
+              }
+            },
+            "required": [
+              "has_allergies"
+            ]
+          },
+          "then": {
+            "properties": {
+              "allergies": {
+                "items": {
+                  "enum": [
+                    "gluten",
+                    "peanuts"
+                  ],
+                  "type": "string"
+                },
+                "title": "Which ones?",
+                "type": "array",
+                "uniqueItems": true
+              }
+            }
+          }
+        }
+      ]
+    },
+    "uiSchema": {
+      "email": {
+        "ui:title": "Work email",
+        "ui:placeholder": "you@company.com"
+      },
+      "age": {
+        "ui:widget": "range"
+      },
+      "has_allergies": {
+        "ui:widget": "checkbox"
+      },
+      "allergies": {
+        "ui:widget": "select"
+      },
+      "ui:order": [
+        "name",
+        "email",
+        "age",
+        "has_allergies",
+        "allergies",
+        "*"
+      ]
+    }
   }
 }

@@ -137,5 +137,120 @@
         }
       }
     ]
+  },
+  "rjsf": {
+    "schema": {
+      "properties": {
+        "name": {
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "email": {
+          "title": "Email",
+          "type": "string"
+        },
+        "age": {
+          "maximum": 120,
+          "minimum": 0,
+          "title": "Age",
+          "type": "integer"
+        },
+        "has_allergies": {
+          "default": false,
+          "title": "I have allergies",
+          "type": "boolean"
+        },
+        "comment": {
+          "title": "Comment",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "age"
+      ],
+      "title": "Registration__globex",
+      "type": "object",
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "has_allergies": {
+                "const": true
+              }
+            },
+            "required": [
+              "has_allergies"
+            ]
+          },
+          "then": {
+            "required": [
+              "allergies"
+            ],
+            "properties": {
+              "allergies": {
+                "minItems": 1
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "has_allergies": {
+                "const": true
+              }
+            },
+            "required": [
+              "has_allergies"
+            ]
+          },
+          "then": {
+            "properties": {
+              "allergies": {
+                "items": {
+                  "enum": [
+                    "gluten",
+                    "peanuts",
+                    "lactose",
+                    "shellfish",
+                    "eggs",
+                    "soy"
+                  ],
+                  "type": "string"
+                },
+                "title": "Which ones?",
+                "type": "array",
+                "uniqueItems": true
+              }
+            }
+          }
+        }
+      ]
+    },
+    "uiSchema": {
+      "email": {
+        "ui:placeholder": "you@company.com"
+      },
+      "has_allergies": {
+        "ui:widget": "checkbox"
+      },
+      "allergies": {
+        "ui:widget": "checkboxes"
+      },
+      "comment": {
+        "ui:widget": "textarea"
+      },
+      "ui:order": [
+        "name",
+        "email",
+        "age",
+        "has_allergies",
+        "allergies",
+        "comment",
+        "*"
+      ]
+    }
   }
 }
