@@ -268,6 +268,12 @@ export function buildDisplaySchema(
 			if (control.options?.widget && control.options.widget !== "hidden") {
 				target["x-widget"] = control.options.widget;
 			}
+			if (control.options?.previewBranches === true) {
+				target["x-ui"] = {
+					...(isRecord(target["x-ui"]) ? target["x-ui"] : {}),
+					previewBranches: true,
+				};
+			}
 		};
 		for (const parent of holders) {
 			const prop = parent.properties?.[key];

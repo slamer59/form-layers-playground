@@ -1,8 +1,9 @@
 // Written for this playground: real `discriminator` union selector.
 // The branch is picked by the discriminator field's value (via mapping / const) and
 // switching writes the new tag into that field.
-import { useMemo, useRef } from "react";
+import { Fragment, useMemo, useRef } from "react";
 import { Label } from "@/components/ui/label";
+import { Separator } from "@/components/ui/separator";
 import {
 	Select,
 	SelectContent,
@@ -32,6 +33,8 @@ export type SchemaFormInputDiscriminatedUnionProps = {
 	errors: SchemaFormErrors;
 	/** "tabs" (default) keeps typed values of other branches in memory; "select" is a clean swap. */
 	selector?: "tabs" | "select";
+	/** Edit mode: stack every branch as its own section, no selector. */
+	previewBranches?: boolean;
 	id?: string;
 };
 
@@ -41,6 +44,7 @@ export function SchemaFormInputDiscriminatedUnion({
 	onValueChange,
 	errors,
 	selector = "tabs",
+	previewBranches = false,
 	id,
 }: SchemaFormInputDiscriminatedUnionProps) {
 	const { schema } = useSchemaFormContext();
@@ -68,6 +72,41 @@ export function SchemaFormInputDiscriminatedUnion({
 		() => (selected ? withoutDiscriminatorField(selected.schema, propertyName) : undefined),
 		[selected, propertyName],
 	);
+
+	if (previewBranches) {
+		// Edit mode: every branch is its own section, in `oneOf` order, with its real fields and
+		// layout. The subtree is inert at the editor layer; values stay visible.
+		return (
+			<div className="flex flex-col" data-testid="union-preview">
+				{branches.map((branch, index) => {
+					const schema = withoutDiscriminatorField(branch.schema, propertyName);
+					const branchValue =
+						selected?.tag === branch.tag && isRecord(value) ? value : {};
+					return (
+						<Fragment key={branch.tag}>
+							{index > 0 && <Separator className="my-3" />}
+							<FieldSection title={branch.label} className="bg-muted/40">
+								<SchemaFormProperty
+									value={branchValue}
+									property={schema}
+									onValueChange={(next) =>
+										onValueChange({
+											...(isRecord(next) ? next : {}),
+											[propertyName]: branch.tag,
+										})
+									}
+									errors={errors}
+									showLabel={false}
+									nested={false}
+									required={false}
+								/>
+							</FieldSection>
+						</Fragment>
+					);
+				})}
+			</div>
+		);
+	}
 
 	if (selector === "select") {
 		const tagTitle = branches[0]?.schema.properties?.[propertyName]?.title;

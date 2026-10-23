@@ -3,8 +3,9 @@
 // on the Pydantic model), turned into a nested uischema here.
 import { rankWith, Resolve, schemaMatches, uiTypeIs, and, type ControlProps, type JsonSchema, type RankedTester } from '@jsonforms/core'
 import { JsonFormsDispatch, useJsonForms, withJsonFormsControlProps } from '@jsonforms/react'
-import { useMemo } from 'react'
+import { Fragment, useMemo } from 'react'
 import { Label } from '@/components/ui/label'
+import { Separator } from '@/components/ui/separator'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { FieldSection } from '@/schema-form/field-section'
 import { readLayout, readSpan } from '@/schema-form/layout-grid'
@@ -194,6 +195,7 @@ function DiscriminatedUnion(p: ControlProps) {
   const selected = branches.find((b) => b.tag === String(data[propertyName]))
   const detail = controlDetail(p.uischema)
   const parentScope = controlScope(p.uischema)
+  const preview = (p.uischema.options as Json | undefined)?.previewBranches === true
   const ui = useMemo(
     () => (selected ? branchUischema(selected.schema, propertyName, detail, parentScope) : undefined),
     [selected, propertyName, detail, parentScope],
@@ -202,6 +204,30 @@ function DiscriminatedUnion(p: ControlProps) {
     () => (selected ? withDetailProperties(selected.schema, detail, p.rootSchema) : undefined),
     [selected, detail, p.rootSchema],
   )
+  if (preview) {
+    // Edit mode: one real section per branch, in oneOf order, no selector.
+    return (
+      <ControlShell p={p}>
+        <div className="flex flex-col" data-testid={`jf-union-preview-${p.path}`}>
+          {branches.map((branch, index) => (
+            <Fragment key={branch.tag}>
+              {index > 0 && <Separator className="my-3" />}
+              <FieldSection title={branch.label} className="bg-muted/40">
+                <JsonFormsDispatch
+                  uischema={branchUischema(branch.schema, propertyName, detail, parentScope) as never}
+                  schema={withDetailProperties(branch.schema, detail, p.rootSchema)}
+                  path={p.path}
+                  renderers={ctx.renderers}
+                  cells={ctx.cells}
+                  enabled={p.enabled}
+                />
+              </FieldSection>
+            </Fragment>
+          ))}
+        </div>
+      </ControlShell>
+    )
+  }
   const tagTitle = (branches[0]?.schema.properties?.[propertyName] as { title?: string } | undefined)?.title ?? propertyName
   const labels = Object.fromEntries(branches.map((b) => [b.tag, b.label]))
   return (

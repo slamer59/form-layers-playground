@@ -451,3 +451,43 @@ def test_dotted_layout_survives_the_store_round_trip(store):
         (2, ["address.postal_code", "address.city"]),
         (2, ["address.state", "address.zip"]),
         (1, ["billing_address.street"]))
+
+
+# ---- edit mode: stacked real union branches, not a flattened object ------------------------- #
+def test_show_hidden_keeps_the_union_and_flags_preview_branches():
+    form = resolve(AddressBook, ov(fields=FIELDS, rules=RULES), "edit", show_hidden=True)
+    flat = {c["scope"]: c for c in _walk(form.uischema)}
+    address = flat["#/properties/address"]
+    assert address["options"]["previewBranches"] is True
+    # the union is intact: no merged object, no variant descriptions
+    prop = form.schema_["properties"]["address"]
+    assert prop["discriminator"]["propertyName"] == "country"
+    assert [b["$ref"].rsplit("/", 1)[-1] for b in prop["oneOf"]] == [
+        "FrAddress", "DeAddress", "UsAddress", "JpAddress"]
+    assert "variants" not in str(form.schema_)
+    assert "Every country variation" not in str(form.schema_)
+    for name in ("FrAddress", "DeAddress", "UsAddress", "JpAddress"):
+        assert form.schema_["$defs"][name]["x-ui"]["layout"]
+        assert "variants" not in str(form.schema_["$defs"][name])
+    # every branch field is indexed (mapField), and SHOW rules are omitted in edit mode
+    for key in ("cedex", "state", "prefecture", "building_name"):
+        assert f"#/properties/address/properties/{key}" in flat
+        assert "rule" not in flat[f"#/properties/address/properties/{key}"]
+    assert "rule" not in address
+
+
+def test_show_hidden_still_keeps_overlay_hidden_controls():
+    form = resolve(AddressBook, ov(fields={"ship_to_other": {"hidden": True}}), "edit", show_hidden=True)
+    assert "#/properties/ship_to_other" in {c["scope"] for c in _walk(form.uischema)}
+    plain = resolve(AddressBook, ov(fields={"ship_to_other": {"hidden": True}}), "plain")
+    assert "#/properties/ship_to_other" not in {c["scope"] for c in _walk(plain.uischema)}
+
+
+def test_to_rjsf_show_hidden_uses_the_branches_field():
+    spec = resolve(AddressBook, ov(fields=FIELDS), "edit", show_hidden=True)
+    out = to_rjsf(spec, show_hidden=True)
+    assert out["uiSchema"]["address"]["ui:field"] == "branches"
+    defs = out["schema"]["$defs"]
+    assert defs["FrAddress"]["x-ui"]["layout"]
+    assert defs["DeAddress"]["x-ui"]["layout"]
+    assert "ui:field" not in to_rjsf(resolve(AddressBook, ov(), "plain"))["uiSchema"]["address"]

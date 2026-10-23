@@ -27,6 +27,7 @@ import {
 	isAllOfObject,
 	isAnyOfObject,
 	isOneOfObject,
+	isRecord,
 } from "./utilities/guards";
 
 export type SchemaFormInputProps = {
@@ -102,6 +103,7 @@ function SchemaFormInputInner({
 }: SchemaFormInputProps) {
 	const widget = getWidget(property);
 	if (isDiscriminatedUnion(property)) {
+		const hints = property["x-ui"];
 		return (
 			<SchemaFormInputDiscriminatedUnion
 				value={value}
@@ -109,6 +111,7 @@ function SchemaFormInputInner({
 				onValueChange={onValueChange}
 				errors={errors}
 				selector={widget === "select" ? "select" : "tabs"}
+				previewBranches={isRecord(hints) && hints.previewBranches === true}
 				id={id}
 			/>
 		);

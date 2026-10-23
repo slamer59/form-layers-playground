@@ -211,13 +211,18 @@ const depthOf = (el: Element): number => {
   return d
 }
 
-type Signals = { direct: Map<string, Element>; anchors: Map<string, Element[]> }
+type Signals = { direct: Map<string, Element>; anchors: Map<string, Element[][]> }
 
-/** Nodes inside root that signal one of `wanted`, with their anchors (the node + what its label points at). */
+/**
+ * Nodes inside root that signal one of `wanted`, grouped per occurrence: a matching label starts
+ * a group, non-label signals that follow join it. Stacked union sections repeat the same label, so
+ * each section is its own group and callers can take the first (one box per key).
+ */
 function collect(root: Element, idx: FieldIndex, wanted: Set<string>, labelKey: (el: Element) => string | null): Signals {
   const direct = new Map<string, Element>()
-  const anchors = new Map<string, Element[]>()
-  const push = (k: string, e: Element) => { const l = anchors.get(k) ?? []; l.push(e); anchors.set(k, l) }
+  const anchors = new Map<string, Element[][]>()
+  const current = new Map<string, Element[]>()
+  const push = (k: string, g: Element[]) => { const l = anchors.get(k) ?? []; l.push(g); anchors.set(k, l) }
   for (const el of Array.from(root.querySelectorAll("*"))) {
     if (el.matches('input[type="hidden"]')) continue
     let k = keyOfSignal(el, idx)
@@ -227,20 +232,32 @@ function collect(root: Element, idx: FieldIndex, wanted: Set<string>, labelKey: 
       if (!direct.has(k)) direct.set(k, el)
       continue
     }
-    push(k, el)
-    if (el.tagName === "LABEL") for (const t of labelTargets(root, el)) push(k, t)
+    if (el.tagName === "LABEL") {
+      const group = [el, ...labelTargets(root, el)]
+      current.set(k, group)
+      push(k, group)
+      continue
+    }
+    const group = current.get(k)
+    if (group) group.push(el)
+    else {
+      const g = [el]
+      current.set(k, g)
+      push(k, g)
+    }
   }
   return { direct, anchors }
 }
 
-/** One wrapper element per wanted key, from its explicit hook or the row its signals span. */
+/** One wrapper element per wanted key, from its explicit hook or its first occurrence's row. */
 function wrappers(root: Element, wanted: string[], { direct, anchors }: Signals): Map<string, HTMLElement> {
   const out = new Map<string, HTMLElement>()
   for (const k of wanted) {
     let w: Element | undefined = direct.get(k)
-    if (!w && anchors.get(k)?.length) {
-      w = lca(anchors.get(k)!)
-      if (anchors.get(k)!.length === 1 || w.tagName === "LABEL") w = w.parentElement ?? w // a lone label: its row
+    const group = anchors.get(k)?.[0]
+    if (!w && group?.length) {
+      w = group.length === 1 ? group[0] : lca(group)
+      if (group.length === 1 || w.tagName === "LABEL") w = w.parentElement ?? w // a lone label: its row
     }
     if (!w || w === root || !root.contains(w)) continue
     out.set(k, w as HTMLElement)

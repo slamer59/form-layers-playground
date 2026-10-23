@@ -633,98 +633,15 @@ def _apply_layouts(schema: dict, overlay: FormOverlay) -> None:
                             field["x-ui"] = {**field.get("x-ui", {}), "span": span}
 
 
-def _flatten_unions(schema: dict, scoped: dict[tuple[str, ...], list[LayoutRow]] | None = None) -> set[str]:
-    """Edit mode: a discriminated union becomes one object holding every branch's fields, so the
-    renderers display all variations stacked instead of picking the branch of the current value.
-    Returns the top-level properties whose union widget must be dropped (it no longer applies)."""
+def _preview_union_branches(schema: dict, name: str) -> list[dict]:
+    """The resolved `oneOf` branch objects of top-level property `name`, or [] when it is not a
+    discriminated union. Refs are resolved so callers see the fields a branch really declares."""
     defs = schema.get("$defs", {})
-
-    def deref(node):
-        for _ in range(20):
-            if not isinstance(node, dict) or "$ref" not in node:
-                break
-            target = defs.get(str(node["$ref"]).rsplit("/", 1)[-1])
-            if not isinstance(target, dict):
-                break
-            node = {**target, **{k: v for k, v in node.items() if k != "$ref"}}
-        return node
-
-    def merge(union: dict, path: tuple[str, ...]) -> dict:
-        mapping = (union.get("discriminator") or {}).get("mapping") or {}
-        tag_of = {str(ref): str(tag) for tag, ref in mapping.items()}
-        properties: dict = {}
-        required: list[str] = []
-        variants: dict[str, list[str]] = {}
-        branches = 0
-        for member in union.get("oneOf") or []:
-            branch = deref(member)
-            if not isinstance(branch, dict):
-                continue
-            branches += 1
-            tag = tag_of.get(str(member.get("$ref", ""))) or str(branch.get("title") or "")
-            for name, val in (branch.get("properties") or {}).items():
-                # copy: the branch schema is shared with the normal (non-edit) spec
-                properties.setdefault(name, dict(val) if isinstance(val, dict) else val)
-                variants.setdefault(name, []).append(tag)
-            for name in branch.get("required") or []:
-                if name not in required:
-                    required.append(name)
-        if len(tag_of) > 1 or branches > 1:
-            for name, tags in variants.items():
-                if len(tags) >= branches:
-                    continue      # common to every variant: no need to say so
-                prop = properties.get(name)
-                if isinstance(prop, dict):
-                    told = [t for t in dict.fromkeys(tags) if t]
-                    if not prop.get("description"):
-                        prop["description"] = f"{', '.join(told)} only"
-                    prop["x-ui"] = {**(prop.get("x-ui") or {}), "variants": told}
-        out: dict = {"type": "object", "properties": properties}
-        rows = (scoped or {}).get(path)
-        if rows:
-            layout = []
-            for row in rows:
-                fields = [f.rsplit(".", 1)[-1] for f in row.fields if f.rsplit(".", 1)[-1] in properties]
-                if fields:
-                    layout.append({"columns": row.columns, "fields": fields})
-            if layout:
-                out["x-ui"] = {"layout": layout}
-        for key in ("title",):
-            if union.get(key):
-                out[key] = union[key]
-        if branches > 1:
-            out["description"] = "Every country variation is shown in edit mode; each field notes the variants it belongs to."
-        elif union.get("description"):
-            out["description"] = union["description"]
-        if required:
-            out["required"] = required
-        return out
-
-    flattened: set[str] = set()
-
-    def walk(node, prefix: tuple[str, ...] = (), top: bool = False):
-        if not isinstance(node, dict):
-            return
-        props = node.get("properties")
-        if isinstance(props, dict):
-            for name, raw in list(props.items()):
-                sub = deref(raw)
-                path = prefix + (name,)
-                if isinstance(sub, dict) and "oneOf" in sub and "discriminator" in sub:
-                    props[name] = merge(sub, path)
-                    if top:
-                        flattened.add(name)
-                    walk(props[name], path)
-                else:
-                    walk(raw, path)
-        for key in ("oneOf", "anyOf", "allOf"):
-            branches = node.get(key)
-            if isinstance(branches, list):
-                for branch in branches:
-                    walk(branch, prefix)
-
-    walk(schema, top=True)
-    return flattened
+    node = _deref(_flatten_optional(schema.get("properties", {}).get(name, {})), defs)
+    if "oneOf" not in node or "discriminator" not in node:
+        return []
+    return [b for member in node.get("oneOf") or []
+            if (b := _deref(member, defs)) and isinstance(b, dict) and "properties" in b]
 
 
 def resolve(base: type[BaseModel], overlay: FormOverlay, name: str = "", show_hidden: bool = False) -> ResolvedForm:
@@ -745,14 +662,13 @@ def resolve(base: type[BaseModel], overlay: FormOverlay, name: str = "", show_hi
         props[k] = _flatten_optional(props[k])
 
     _apply_layouts(schema, overlay)
-    flattened: set[str] = set()
+    # Edit mode shows every branch of a discriminated union as its own section. The union schema and
+    # its $defs stay untouched; renderers stack the real branches when they see this option.
+    preview_unions: dict[str, list[dict]] = {}
     if show_hidden:
-        scoped_rows: dict[tuple[str, ...], list[LayoutRow]] = {}
-        for row in overlay.layout or []:
-            scope = _row_scope(row)
-            if scope:
-                scoped_rows.setdefault(tuple(scope), []).append(row)
-        flattened = _flatten_unions(schema, scoped_rows)
+        for fname in props:
+            if branches := _preview_union_branches(schema, fname):
+                preview_unions[fname] = branches
     nested_scopes = {scope[0] for scope in map(_row_scope, overlay.layout or []) if len(scope) == 1}
 
     conds = []
@@ -779,8 +695,9 @@ def resolve(base: type[BaseModel], overlay: FormOverlay, name: str = "", show_hi
         control: dict = {"type": "Control", "scope": f"#/properties/{fname}"}
         if fo.label:
             control["label"] = fo.label
-        # A flattened union is a plain object now: its union widget would render nothing useful.
-        options = {} if fname in flattened else {"widget": fo.widget or hints.get("widget") or default_widget(props[fname])}
+        options = {"widget": fo.widget or hints.get("widget") or default_widget(props[fname])}
+        if fname in preview_unions:
+            options["previewBranches"] = True
         for key in ("help", "placeholder"):
             if val := getattr(fo, key) or hints.get(key):
                 options[key] = val
@@ -806,12 +723,25 @@ def resolve(base: type[BaseModel], overlay: FormOverlay, name: str = "", show_hi
             nc["rule"] = _show_rule(shown_when[key])
         nested.setdefault(path[0], []).append(nc)
     if show_hidden:
-        # Every rendered nested property needs a Control so mapField can index its dotted key.
+        # Every rendered nested property needs a Control so mapField can index its dotted key:
+        # a plain nested object's properties, or every field of each stacked union branch.
         for fname, control in controls.items():
+            seen = {c.get("scope") for c in nested.get(fname, [])}
+            if branches := preview_unions.get(fname):
+                union = _deref(_flatten_optional(props[fname]), schema.get("$defs", {}))
+                tag = str((union.get("discriminator") or {}).get("propertyName", ""))
+                for branch in branches:
+                    for child in branch.get("properties") or {}:
+                        if child == tag:
+                            continue        # the branch selector is not rendered in preview mode
+                        scope = f"#/properties/{fname}/properties/{child}"
+                        if scope not in seen:
+                            seen.add(scope)
+                            nested.setdefault(fname, []).append({"type": "Control", "scope": scope, "options": {}})
+                continue
             node = (schema.get("properties") or {}).get(fname)
             if not isinstance(node, dict) or node.get("type") != "object":
                 continue
-            seen = {c.get("scope") for c in nested.get(fname, [])}
             for child in (node.get("properties") or {}):
                 scope = f"#/properties/{fname}/properties/{child}"
                 if scope not in seen:

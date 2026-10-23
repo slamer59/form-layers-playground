@@ -173,3 +173,74 @@ for (const [rname, Comp] of Object.entries(RENDERERS)) {
     }
   })
 }
+
+describe("stacked union sections (edit mode)", () => {
+  type Json = Record<string, unknown>
+
+  function previewSpec() {
+    const schema = structuredClone(address.schema) as Json
+    const uischema = structuredClone(address.uischema) as Json
+    const elements = (uischema.elements ?? []) as Json[]
+    const control = elements
+      .flatMap((e) => (e.elements as Json[] | undefined) ?? [e])
+      .find((e) => e.scope === "#/properties/address")!
+    const options: Json = { ...((control.options ?? {}) as Json), previewBranches: true }
+    control.options = options
+    const detail = options.detail as { elements?: Json[] }
+    const seen = new Set((detail.elements ?? []).map((e) => e.scope))
+    const defs = schema.$defs as Json
+    const union = (schema.properties as Json).address as Json
+    for (const member of union.oneOf as Json[]) {
+      const branch = defs[String(member.$ref).split("/").pop()!] as Json
+      for (const child of Object.keys(branch.properties as Json)) {
+        if (child === "country") continue
+        const scope = `#/properties/address/properties/${child}`
+        if (seen.has(scope)) continue
+        seen.add(scope)
+        detail.elements = [...(detail.elements ?? []), { type: "Control", scope, options: {} }]
+      }
+    }
+    return { schema, uischema }
+  }
+
+  it("yields one box per duplicated dotted key, on its first rendered section", async () => {
+    const { schema, uischema } = previewSpec()
+    const { container } = render(
+      <TanstackFormRenderer
+        schema={schema as never}
+        uischema={uischema as never}
+        value={{ address: { country: "FR", street: "1 rue X", postal_code: "75001", city: "Paris" } }}
+        onChange={() => {}}
+      />,
+    )
+    await waitFor(() => expect(container.querySelectorAll('[data-slot="field-section"]').length).toBe(4))
+    const idx = buildIndex(schema, uischema)
+    expect(idx.keys.filter((k) => k === "address.street")).toHaveLength(1)
+    const fields = locateFields(container, idx)
+    const sections = Array.from(container.querySelectorAll<HTMLElement>('[data-slot="field-section"]'))
+    const street = fields.get("address.street")!
+    expect(street).toBeTruthy()
+    expect(sections[0].contains(street)).toBe(true)
+    expect(sections[1].contains(street)).toBe(false)
+    expect(keyOfTarget(controlIn(fields, "address.street")!, fields)).toBe("address.street")
+  })
+
+  it("first occurrence wins when the same label/id repeats in two sections", () => {
+    const root = document.createElement("div")
+    root.innerHTML = `
+      <section data-section="1"><label for="street">Street</label><input id="street"></section>
+      <section data-section="2"><label for="street">Street</label><input id="street"></section>`
+    document.body.append(root)
+    const idx = {
+      keys: ["address", "address.street"],
+      top: ["address"],
+      labels: new Map([["street", "address.street"]]),
+      labelKeys: new Map([["street", ["address.street"]]]),
+    }
+    const fields = locateFields(root, idx)
+    const street = fields.get("address.street")!
+    expect(root.querySelector('[data-section="1"]')!.contains(street)).toBe(true)
+    expect(root.querySelector('[data-section="2"]')!.contains(street)).toBe(false)
+    root.remove()
+  })
+})

@@ -32,7 +32,8 @@ def build_router(store: OverlayStore) -> APIRouter:
     def spec(form: str, client: str, show_hidden: bool = False):
         """`show_hidden=true` keeps overlay-hidden fields in the uischema (the edit-mode form)."""
         rf = resolved(form, client, show_hidden)
-        return {"schema": rf.schema_, "uischema": rf.uischema, "rjsf": to_rjsf(rf),
+        return {"schema": rf.schema_, "uischema": rf.uischema,
+                "rjsf": to_rjsf(rf, show_hidden=show_hidden),
                 "version": store.version(client, form)}
 
     @r.get("/forms/{form}/code-schema")

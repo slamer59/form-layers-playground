@@ -135,7 +135,9 @@ def _nested(props: dict, name: str, detail: list[dict], defs: dict, resolved: Re
                 h.pop("required", None)
 
 
-def to_rjsf(resolved: ResolvedForm) -> dict:
+def to_rjsf(resolved: ResolvedForm, show_hidden: bool = False) -> dict:
+    """RJSF schema + uiSchema. `show_hidden` (edit mode) routes discriminated unions through the
+    custom `branches` field, which stacks one section per branch instead of the selector."""
     unions = {n: p for n, p in resolved.schema_["properties"].items()
               if "oneOf" in p and "discriminator" in p}
     defs = resolved.schema_.get("$defs", {})
@@ -185,6 +187,8 @@ def to_rjsf(resolved: ResolvedForm) -> dict:
             prop["uniqueItems"] = True
         if name in unions:
             entry.update(_union_ui(unions[name], defs))
+            if show_hidden:
+                entry["ui:field"] = "branches"
         if detail := opts.get("detail"):
             _nested(props, name, detail["elements"], defs, resolved, entry)
         if entry:
