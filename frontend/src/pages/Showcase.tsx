@@ -3,6 +3,7 @@ import { useEffect, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { getSpec, type Spec } from "@/lib/api"
 import { SHOWCASES } from "@/layout/AppSidebar"
+import { CodeBlock, DockPanel } from "@/layout/DockPanel"
 import { JsonFormsRenderer } from "@/renderers/jsonforms"
 import { RjsfRenderer } from "@/renderers/rjsf"
 import { TanstackFormRenderer } from "@/renderers/tanstack"
@@ -42,8 +43,11 @@ export function Showcase() {
         </div>
       </section>
       <aside className="min-w-0 lg:sticky lg:top-6 lg:self-start">
-        <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Current value</h2>
-        <pre className="max-h-[70vh] overflow-auto rounded-lg border bg-muted/40 p-3 font-mono text-xs">{JSON.stringify(value, null, 2)}</pre>
+        <DockPanel tabs={[
+          { id: "value", label: "Value", content: <CodeBlock label="Current value">{JSON.stringify(value, null, 2)}</CodeBlock> },
+          { id: "uischema", label: "UI schema", content: <CodeBlock label="UI schema">{JSON.stringify(spec.uischema, null, 2)}</CodeBlock> },
+          { id: "schema", label: "JSON Schema", content: <CodeBlock label="JSON Schema">{JSON.stringify(spec.schema, null, 2)}</CodeBlock> },
+        ]} />
       </aside>
     </div>
   )
