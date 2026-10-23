@@ -533,7 +533,7 @@ function FieldBox({ box, draggable, selected, hot, tag, toolbar, onSelect, onHov
   )
 }
 
-/** Row controls live in the first field's header line and appear with it (hover, selection, or focus). */
+/** Row controls live in the first field's header line and stay visible: they are how the row is managed. */
 function RowControls({ label, row, active, canUp, canDown, onCols, onMove, onRemove }: {
   label: string; row: LayoutRow; active: boolean; canUp: boolean; canDown: boolean
   onCols: (n: number) => void; onMove: (dir: number) => void; onRemove?: () => void
@@ -544,8 +544,8 @@ function RowControls({ label, row, active, canUp, canDown, onCols, onMove, onRem
       role="region" aria-label={label} data-row-toolbar={label}
       onPointerDown={(e) => e.stopPropagation()}
       className={cn(
-        "pointer-events-auto z-10 shrink-0 items-center gap-1 rounded-md border border-border bg-background/95 px-1 py-0.5 text-[10px] text-foreground shadow-sm",
-        active ? "flex" : "sr-only focus-within:not-sr-only focus-within:flex",
+        "pointer-events-auto z-10 flex shrink-0 items-center gap-1 rounded-md border border-border bg-background/95 px-1 py-0.5 text-[10px] text-foreground shadow-sm",
+        active && "border-primary",
       )}
     >
       <b className="font-medium whitespace-nowrap">{label}</b>

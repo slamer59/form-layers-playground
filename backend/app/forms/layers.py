@@ -616,6 +616,14 @@ def _apply_layouts(schema: dict, overlay: FormOverlay) -> None:
                     claimed[key] = scope
                 layout = _branch_rows(rows, obj)
                 obj["x-ui"] = {**obj.get("x-ui", {}), "layout": layout}
+                # Every renderer walks properties in schema order, so make that order match the rows
+                # (listed fields row by row, then the unlisted ones appended one per row).
+                listed = [name for row in layout for name in row["fields"]]
+                props_in = obj["properties"]
+                obj["properties"] = {
+                    **{name: props_in[name] for name in listed if name in props_in},
+                    **{name: field for name, field in props_in.items() if name not in listed},
+                }
                 prefix = ".".join(scope)
                 for row in layout:
                     for name in row["fields"]:
@@ -642,19 +650,40 @@ def _flatten_unions(schema: dict) -> set[str]:
         return node
 
     def merge(union: dict) -> dict:
+        mapping = (union.get("discriminator") or {}).get("mapping") or {}
+        tag_of = {str(ref): str(tag) for tag, ref in mapping.items()}
         properties: dict = {}
         required: list[str] = []
+        variants: dict[str, list[str]] = {}
+        branches = 0
         for member in union.get("oneOf") or []:
             branch = deref(member)
+            if not isinstance(branch, dict):
+                continue
+            branches += 1
+            tag = tag_of.get(str(member.get("$ref", ""))) or str(branch.get("title") or "")
             for name, val in (branch.get("properties") or {}).items():
-                properties.setdefault(name, val)
+                # copy: the branch schema is shared with the normal (non-edit) spec
+                properties.setdefault(name, dict(val) if isinstance(val, dict) else val)
+                variants.setdefault(name, []).append(tag)
             for name in branch.get("required") or []:
                 if name not in required:
                     required.append(name)
+        if len(tag_of) > 1 or branches > 1:
+            for name, tags in variants.items():
+                if len(tags) >= branches:
+                    continue      # common to every variant: no need to say so
+                prop = properties.get(name)
+                if isinstance(prop, dict) and not prop.get("description"):
+                    prop["description"] = f"{', '.join(dict.fromkeys(t for t in tags if t))} only"
         out: dict = {"type": "object", "properties": properties}
-        for key in ("title", "description"):
+        for key in ("title",):
             if union.get(key):
                 out[key] = union[key]
+        if branches > 1:
+            out["description"] = "Every country variation is shown in edit mode; each field notes the variants it belongs to."
+        elif union.get("description"):
+            out["description"] = union["description"]
         if required:
             out["required"] = required
         return out
