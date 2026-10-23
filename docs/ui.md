@@ -65,29 +65,50 @@ union `loc` tag from error paths).
 Nested dependencies (FR `has_cedex`, US `apartment`, JP `building`, billing on `ship_to_other`)
 come from model validators and product overlay rules; see [overlays.md](overlays.md).
 
-## Overlay editor
+## Edit mode (the form is the editor)
+
+There is no separate layout board: Edit mode turns the **real rendered form** into the editor.
 
 ```mermaid
 sequenceDiagram
+  participant E as EditableForm (real form)
   participant I as InspectorBody
   participant W as FormWorkbench
   participant A as /api
+  E->>W: drag/drop → onLayoutChange(rows) | select key | span
   I->>W: onChange(next FieldOverlay)
-  W->>W: setField(key, next) (key = catalogue path)
-  W->>A: PUT /overlays/{client}/{form}
+  W->>A: PUT /overlays/{client}/{form} (layout + fields)
   A-->>W: {version} | 422 reasons
-  W->>A: GET spec + overlay + code-schema
-  A-->>W: resolved spec
-  W-->>I: new spec, catalogue entry, overlay
+  W->>A: GET spec(?show_hidden=true) + overlay + code-schema
+  A-->>W: resolved spec (hidden/section fields present)
+  W-->>E: re-measured boxes, sections, row controls
 ```
 
-- `useCatalogue` fetches `GET /api/types` + `GET /api/forms/{form}/fields` once in parallel.
-- `catalogue.ts` dedupes union branches by `path` (e.g. `address.cedex` is one row with branch
-  context), merges required/limits conservatively, and keeps branch-compatible controllers.
-- `FieldList` shows top-level and nested (dotted) fields; `InspectorBody` offers exactly the
-  server's widgets, limits and choices; `TypesTable` renders `/api/types` read-only.
-- Field edits are optimistic only in the layout editor (`pendingRows`); presentation edits take
-  effect after the save + reload returns the re-resolved spec.
+- **Drag and drop on the form.** Every measured field gets a box; drag it or use its
+  `Move <key>` grip (Space/Enter, arrows, Space, Esc) to reorder. Drops are `before`/`after`
+  another field or on the background (own row). Cross-scope drops are refused. The drop preview is
+  a line; the drag image is the real field.
+- **Rows are managed in place.** Each measured row carries controls (visible, in the first field's
+  header line): `Row N` / `address · N`, column chips 1–4, ↑/↓ (a group moves with its section),
+  remove for empty rows, `+ Add row` at the end. Labels are counted per scope.
+- **Sections.** Nested objects and union branches render as `fieldset` + `legend` (legend from the
+  branch/model `title`, e.g. “France”), with their own rows and spans. Their fields are draggable
+  like top-level ones, but only within their scope.
+- **One layout source.** All of it writes the `layout` list; nested rows use dotted keys
+  (`address.city`) and are canonicalized as sections directly after their parent row.
+- **Values are inert.** While edit mode is on, the renderer subtree is `inert` with pointer/text
+  selection disabled and a focus guard, so dragging/clicking cannot change values. Only the overlay
+  boxes, grips, row controls and Edit pills are interactive.
+- **Hidden and not-rendered fields.** Edit mode fetches `spec?show_hidden=true`: overlay-hidden
+  controls and SHOW-conditional controls stay in the uischema without rules. Fields the current
+  value cannot render (other union branches) appear as ghost cards with a disabled preview, their
+  `hidden`/`required` badges, an Edit pill, and a drag image.
+- **Inspector.** `useCatalogue` fetches `GET /api/types` + `GET /api/forms/{form}/fields` once;
+  `catalogue.ts` dedupes union branches by `path`, so `address.cedex` is one row with branch
+  context. `FieldList` selects top-level or dotted keys; `InspectorBody` offers exactly the server's
+  widgets/limits/choices; `TypesTable` renders `/api/types` read-only.
+- Layout saves are optimistic (rows shown immediately, rolled back on 422); presentation edits
+  take effect after the save + the re-resolved spec arrives.
 
 ## Accessibility
 

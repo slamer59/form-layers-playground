@@ -18,6 +18,8 @@ per property, lists merge by path.
 ```
 GET  /api/forms                              {forms, clients}
 GET  /api/forms/{form}/{client}/spec         {schema, uischema, rjsf, version}
+GET  /api/forms/{form}/{client}/spec?show_hidden=true
+                                             edit mode: hidden controls stay, SHOW rules are omitted
 GET  /api/forms/{form}/code-schema           the untouched Pydantic schema (tighten-only baseline)
 POST /api/forms/{form}/{client}/validate     {values} -> {errors: [{path, message}]}
 GET  /api/overlays/{client}/{form}           FormOverlay (exclude_none)
@@ -76,6 +78,13 @@ Two Pydantic layers therefore exist:
 `model_json_schema()` never contains model-validator logic. Cross-field conditionals reach the
 browser because `resolve()` emits `allOf/if-then` from the overlay rules; without such a rule the
 server still enforces them through the Python validator.
+
+Dotted layout rows are filtered per branch and written into the branch object's `x-ui.layout`.
+Because every renderer walks `properties` in schema order, `resolve()` also **reorders each
+branch's properties** to the row order (listed fields row by row, then unlisted ones one per row),
+so the visual order matches the overlay instead of the model. `show_hidden=true` skips hidden
+controls and SHOW rules, and flattens discriminated unions for edit mode so every variation can be
+selected and dragged.
 
 ## Validation errors
 
