@@ -82,9 +82,9 @@ server still enforces them through the Python validator.
 Dotted layout rows are filtered per branch and written into the branch object's `x-ui.layout`.
 Because every renderer walks `properties` in schema order, `resolve()` also **reorders each
 branch's properties** to the row order (listed fields row by row, then unlisted ones one per row),
-so the visual order matches the overlay instead of the model. `show_hidden=true` skips hidden
-controls and SHOW rules, and flattens discriminated unions for edit mode so every variation can be
-selected and dragged.
+so the visual order matches the overlay instead of the model. `show_hidden=true` keeps overlay-hidden
+controls, omits SHOW rules and marks union Controls with `options.previewBranches`, so edit mode
+stacks every branch as its own real section (no merged attribute sheet, no selector).
 
 ## Validation errors
 

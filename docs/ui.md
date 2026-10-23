@@ -99,10 +99,13 @@ sequenceDiagram
 - **Values are inert.** While edit mode is on, the renderer subtree is `inert` with pointer/text
   selection disabled and a focus guard, so dragging/clicking cannot change values. Only the overlay
   boxes, grips, row controls and Edit pills are interactive.
-- **Hidden and not-rendered fields.** Edit mode fetches `spec?show_hidden=true`: overlay-hidden
-  controls and SHOW-conditional controls stay in the uischema without rules. Fields the current
-  value cannot render (other union branches) appear as ghost cards with a disabled preview, their
-  `hidden`/`required` badges, an Edit pill, and a drag image.
+- **Stacked union branches.** Edit mode fetches `spec?show_hidden=true`: overlay-hidden controls and
+  SHOW-conditional controls stay in the uischema without rules, and every discriminated-union
+  Control is marked `options.previewBranches`. Each branch is then rendered as its own real section
+  — `France`, `Germany`, `United States`, `Japan` — with that branch's fields, layout and spans,
+  separated by a rule, and no country selector. Fields the current value cannot render are no
+  longer collapsed into one attribute sheet; each variation is visible and editable. Duplicated
+  dotted keys across stacked branches are deduplicated by the editor mapping (one box per key).
 - **Inspector.** `useCatalogue` fetches `GET /api/types` + `GET /api/forms/{form}/fields` once;
   `catalogue.ts` dedupes union branches by `path`, so `address.cedex` is one row with branch
   context. `FieldList` selects top-level or dotted keys; `InspectorBody` offers exactly the server's
