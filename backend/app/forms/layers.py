@@ -625,7 +625,7 @@ def _apply_layouts(schema: dict, overlay: FormOverlay) -> None:
                             field["x-ui"] = {**field.get("x-ui", {}), "span": span}
 
 
-def resolve(base: type[BaseModel], overlay: FormOverlay, name: str = "") -> ResolvedForm:
+def resolve(base: type[BaseModel], overlay: FormOverlay, name: str = "", show_hidden: bool = False) -> ResolvedForm:
     if errors := check_overlay(base, overlay):
         raise ValueError(f"Invalid overlay for {base.__name__}: {errors}")
 
@@ -660,7 +660,7 @@ def resolve(base: type[BaseModel], overlay: FormOverlay, name: str = "") -> Reso
     controls: dict[str, dict] = {}
     for fname in order:
         fo = overlay.fields.get(fname, FieldOverlay())
-        if fo.hidden:
+        if fo.hidden and not show_hidden:
             continue
         hints = props[fname].pop("x-ui", {})
         if fname in nested_scopes and "layout" in hints:
@@ -674,7 +674,7 @@ def resolve(base: type[BaseModel], overlay: FormOverlay, name: str = "") -> Reso
             if val := getattr(fo, key) or hints.get(key):
                 options[key] = val
         control["options"] = options
-        if fname in shown_when:
+        if fname in shown_when and not show_hidden:
             control["rule"] = _show_rule(shown_when[fname])
         controls[fname] = control
 
@@ -689,9 +689,9 @@ def resolve(base: type[BaseModel], overlay: FormOverlay, name: str = "") -> Reso
         if fo.label:
             nc["label"] = fo.label
         nopts = {k: v for k, v in (("widget", fo.widget), ("help", fo.help), ("placeholder", fo.placeholder),
-                                   ("hidden", True if fo.hidden else None)) if v is not None}
+                                   ("hidden", True if fo.hidden and not show_hidden else None)) if v is not None}
         nc["options"] = nopts
-        if key in shown_when:
+        if key in shown_when and not show_hidden:
             nc["rule"] = _show_rule(shown_when[key])
         nested.setdefault(path[0], []).append(nc)
     for top, elements in nested.items():

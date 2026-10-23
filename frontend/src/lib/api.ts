@@ -59,7 +59,8 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export const listForms = () => call<{ forms: string[]; clients: string[] }>("/forms")
-export const getSpec = (form: string, client: string) => call<Spec>(`/forms/${form}/${client}/spec`)
+export const getSpec = (form: string, client: string, showHidden = false) =>
+  call<Spec>(`/forms/${form}/${client}/spec${showHidden ? "?show_hidden=true" : ""}`)
 export const getTypes = () => call<TypesResponse>("/types")
 export const getFields = (form: string) => call<FieldsResponse>(`/forms/${form}/fields`)
 export const getCodeSchema = (form: string) => call<JsonSchemaObject>(`/forms/${form}/code-schema`)

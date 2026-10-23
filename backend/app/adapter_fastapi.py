@@ -18,9 +18,9 @@ class ValidateBody(BaseModel):
 def build_router(store: OverlayStore) -> APIRouter:
     r = APIRouter(prefix="/api")
 
-    def resolved(form: str, client: str):
+    def resolved(form: str, client: str, show_hidden: bool = False):
         try:
-            return store.resolve(form, client)
+            return store.resolve(form, client, show_hidden=show_hidden)
         except UnknownForm:
             raise HTTPException(404, f"unknown form {form!r}")
 
@@ -29,8 +29,9 @@ def build_router(store: OverlayStore) -> APIRouter:
         return {"forms": store.forms(), "clients": store.clients()}
 
     @r.get("/forms/{form}/{client}/spec")
-    def spec(form: str, client: str):
-        rf = resolved(form, client)
+    def spec(form: str, client: str, show_hidden: bool = False):
+        """`show_hidden=true` keeps overlay-hidden fields in the uischema (the edit-mode form)."""
+        rf = resolved(form, client, show_hidden)
         return {"schema": rf.schema_, "uischema": rf.uischema, "rjsf": to_rjsf(rf),
                 "version": store.version(client, form)}
 

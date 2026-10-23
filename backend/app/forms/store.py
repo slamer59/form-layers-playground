@@ -52,11 +52,11 @@ class OverlayStore:
     def version(self, client: str, form: str) -> int:
         return self._versions.get((client, form), 1)
 
-    def resolve(self, form: str, client: str) -> ResolvedForm:
-        key = (form, client, self.version(client, form))
+    def resolve(self, form: str, client: str, show_hidden: bool = False) -> ResolvedForm:
+        key = (form, client, self.version(client, form), show_hidden)
         if key not in self._cache:
             merged = merge(self.product_overlay(form), self.get_overlay(client, form))
-            self._cache[key] = resolve(self._model(form), merged, client)
+            self._cache[key] = resolve(self._model(form), merged, client, show_hidden=show_hidden)
         return self._cache[key]
 
     def save_overlay(self, client: str, form: str, overlay: FormOverlay) -> list[str]:
