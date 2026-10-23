@@ -20,6 +20,12 @@ registration:
     - when: [{field: has_allergies, op: eq, value: true}]
       show: [allergies]
       require: [allergies]
+  nested_layouts:              # rows for a nested object / union, fields relative to the parent
+    address:
+      - {columns: 2, fields: [postal_code, city]}
+      - {columns: 2, fields: [state, zip]}
+    billing_address:
+      - {columns: 1, fields: [street]}
 ```
 
 `FieldOverlay`: `label`, `help`, `placeholder`, `widget`, `hidden`, `span`, `required`, `choices`,
@@ -39,6 +45,8 @@ fields visible only when it holds; `require` lists fields required when it holds
 - `choices` must be a non-empty subset of the enum;
 - `min`/`max` cannot be looser than the code limits;
 - a `span` cannot exceed its row's columns;
+- `nested_layouts` parents must resolve to an object/union, their fields must exist in at least one
+  branch, and a field may appear only once per parent;
 - rule conditions must sit at one object level, and targets at or below it.
 
 `GET /api/forms/{form}/code-schema` is the untightened baseline the inspector compares against.
@@ -58,9 +66,11 @@ address:
       require: [address.cedex]
 ```
 
-What works for a dotted key: `label`, `help`, `placeholder`, `widget`, `hidden`, and — through a
-derived model per path — `required`, `choices`, `min`, `max`. `layers.resolve` emits nested
+What works for a dotted key: `label`, `help`, `placeholder`, `widget`, `hidden`, `span`, and — through
+a derived model per path — `required`, `choices`, `min`, `max`. `layers.resolve` emits nested
 `options.detail` Controls so every renderer can apply labels and SHOW rules inside the branch.
+`nested_layouts` rows are filtered per branch and written to each branch object's `x-ui.layout`
+(plus per-field `x-ui.span`), which is what all three renderers already read.
 
 ## What stays out of reach, and the alternatives
 
@@ -72,11 +82,12 @@ derived model per path — `required`, `choices`, `min`, `max`. `layers.resolve`
      Costs per-renderer branch detail merging and branch-scoped rules.
    - Cheaper: put the branch-specific label in the branch model's Layer-0 `x-ui`.
 
-2. **Order/layout stay top-level; nested `span` is accepted but ignored.**
-   - Alternative: add `nested_layouts: {address: [{columns, fields, spans}]}` to `FormOverlay`,
-     validate it against the named branch, and write it into that branch's `x-ui.layout`. The
-     exporters already read `x-ui.layout`, so renderers need no change. `nested_order` is the same
-     idea.
+2. **Nested layouts are shared by the whole parent, and order stays top-level.**
+   `nested_layouts: {address: [...]}` gives rows to every branch of that union; a row may list a
+   field only one branch declares (others ignore it). Spans come from
+   `overlay.fields["address.cedex"].span` and are applied per branch. A layer replaces only the
+   parents it names; other parents keep lower layers. Still missing: a layout for one branch alone
+   (`nested_layouts["address.US"]`) and nested `order`; both fit the same map if needed.
 
 3. **Rule conditions must stay at one object level; targets must sit at or below it.**
    - This is a `check_overlay`/`_wrap` restriction, not a renderer one: a rule condition has an

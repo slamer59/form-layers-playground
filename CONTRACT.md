@@ -16,7 +16,11 @@ Overlay YAML (per client, per form):
       - {columns: 3, fields: [age, has_allergies, comment]}
     fields:
       age: {span: 2}              # width in cells, 1..columns of its row (check_overlay refuses wider)
-Fields not listed land after, one per row. Resolved uischema with a layout is
+Nested objects/unions get their own rows with `nested_layouts: {<dotted parent>: [rows]}`, fields relative
+to the parent (a row may name a field only one union branch declares; other branches skip it). Per-field
+spans for nested fields come from `fields: {"address.cedex": {span: 2}}`. A layer replaces only the parents
+it names. `resolve()` filters the rows per branch and writes them into that branch's `x-ui.layout`, which
+every renderer reads. Resolved uischema with a layout is
 `VerticalLayout > HorizontalLayout{options:{columns, spans}} > Control`; without a layout it is the flat
 `VerticalLayout` described above. Rows collapse to one column under 561px in every renderer.
 Discriminated unions: the model hints `x-ui.layout` per branch; overlays reach nested fields with dotted keys (`address.cedex`), shared by every branch declaring the field (order/layout stay top-level).
