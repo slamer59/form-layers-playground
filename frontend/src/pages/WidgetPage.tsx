@@ -23,7 +23,7 @@ export function WidgetPage() {
   const set = (k: string) => (v: Values) => setValues((s) => ({ ...s, [k]: v }))
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6 p-6">
+    <div className="mx-auto w-full max-w-6xl space-y-6 p-6">
       <header className="space-y-1">
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="text-xl font-semibold tracking-tight">{item.label}</h1>

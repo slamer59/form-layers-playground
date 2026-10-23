@@ -26,7 +26,7 @@ export function Showcase() {
 
   const common = { schema: spec.schema, uischema: spec.uischema, value, onChange: setValue }
   return (
-    <div className="mx-auto grid max-w-6xl gap-6 p-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+    <div className="mx-auto grid w-full max-w-6xl gap-6 p-6 lg:grid-cols-[minmax(0,1fr)_320px]">
       <section className="min-w-0 space-y-4">
         <header className="flex items-start justify-between gap-4">
           <div>

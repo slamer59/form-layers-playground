@@ -69,7 +69,7 @@ export function FormPage() {
   const run = async () => setErrors((await validate(form, client, value)).errors)
 
   return (
-    <div className="mx-auto max-w-4xl space-y-4 p-6">
+    <div className="mx-auto w-full max-w-4xl space-y-4 p-6">
       <nav className="flex items-center gap-2 text-sm text-muted-foreground">
         <Link to="/" className="hover:underline">Forms</Link><span>/</span>
         <span className="font-mono text-foreground">{form}</span><span>/</span><span className="font-mono text-foreground">{client}</span>
