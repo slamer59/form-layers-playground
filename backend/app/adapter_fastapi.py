@@ -34,6 +34,14 @@ def build_router(store: OverlayStore) -> APIRouter:
         return {"schema": rf.schema_, "uischema": rf.uischema, "rjsf": to_rjsf(rf),
                 "version": store.version(client, form)}
 
+    @r.get("/forms/{form}/code-schema")
+    def code_schema(form: str):
+        """The Pydantic model's own schema, before any overlay (what overlays may only tighten)."""
+        try:
+            return store._model(form).model_json_schema()
+        except UnknownForm:
+            raise HTTPException(404, f"unknown form {form!r}")
+
     @r.post("/forms/{form}/{client}/validate")
     def validate(form: str, client: str, body: ValidateBody):
         rf = resolved(form, client)

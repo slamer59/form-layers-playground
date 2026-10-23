@@ -44,3 +44,9 @@ def test_overlay_put_rejects_broken(client):
 def test_cors(client):
     r = client.get("/api/forms", headers={"Origin": "http://localhost:5173"})
     assert r.headers["access-control-allow-origin"] == "http://localhost:5173"
+
+
+def test_code_schema_is_the_untightened_model(client):
+    s = client.get("/api/forms/registration/code-schema").json()
+    assert s["properties"]["age"]["minimum"] == 0 and "age" in s["required"]
+    assert client.get("/api/forms/nope/code-schema").status_code == 404
