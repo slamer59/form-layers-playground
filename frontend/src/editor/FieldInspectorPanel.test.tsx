@@ -1,11 +1,18 @@
 import { cleanup, render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { afterEach, describe, expect, it, vi } from "vitest"
+import type { FieldCapability } from "@/lib/api"
 import { FieldInspectorPanel } from "./FieldInspectorPanel"
 
+const ageEntry: FieldCapability = {
+  type: "int", title: "Age", required: true, status: "editable", widgets: ["input", "slider"], default_widget: "input",
+  overlay: ["label", "help", "hidden", "required", "span", "widget", "min", "max"], limits: { minimum: 0, maximum: 120 },
+  choices: null, note: "",
+}
+
 const base = {
-  open: true, onOpenChange: () => {}, fieldKey: "age", prop: { type: "integer", minimum: 0, maximum: 120 },
-  requiredInCode: true, overlay: {}, layerName: "acme", onReset: () => {},
+  open: true, onOpenChange: () => {}, fieldKey: "age", entry: ageEntry,
+  overlay: {}, layerName: "acme", onReset: () => {},
 }
 
 afterEach(cleanup)

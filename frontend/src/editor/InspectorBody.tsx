@@ -5,15 +5,13 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import type { FieldCapability } from "@/lib/api"
 import {
   allowedWidgets,
   checkFieldOverlay,
   defaultWidget,
-  flattenOptional,
-  kindOf,
   withProp,
   type FieldOverlay,
-  type JsonProp,
 } from "./overlay"
 
 const sortKeys = (o: unknown): unknown =>
@@ -25,8 +23,8 @@ export type Dependency = { when: string; eq: boolean; require: boolean }
 
 export type InspectorBodyProps = {
   fieldKey: string
-  prop: JsonProp
-  requiredInCode: boolean
+  /** The field's entry from GET /api/forms/{form}/fields: widgets, limits, choices and status. */
+  entry: FieldCapability
   /** The overlay of the layer being edited (what gets saved), not the merged result. */
   overlay: FieldOverlay
   layerName: string
@@ -41,19 +39,22 @@ export type InspectorBodyProps = {
 
 /** The inspector form, with no container: docked in a DockPanel tab, or wrapped by FieldInspectorPanel's Sheet. */
 export function InspectorBody({
-  fieldKey, prop, requiredInCode, overlay, layerName, onChange, onReset,
+  fieldKey, entry, overlay, layerName, onChange, onReset,
   controllers, dependency, onDependencyChange, className,
 }: InspectorBodyProps) {
   const [errors, setErrors] = useState<string[]>([])
-  const flat = flattenOptional(prop)
-  const kind = kindOf(prop)
-  const numeric = kind === "integer" || kind === "number"
-  const choicesAll = (flat.enum ?? flat.items?.enum) as string[] | undefined
+  const kind = entry.kind ?? entry.type
+  const numeric = ["integer", "number", "int", "float"].includes(kind)
+  const choicesAll = (entry.choices as string[] | null | undefined) ?? undefined
   const shownChoices = (overlay.choices as string[] | undefined) ?? choicesAll ?? []
+  const widgetOptions = allowedWidgets(entry)
+  const defaultW = defaultWidget(entry)
+  const fallbackW = defaultW || widgetOptions[0] || ""
+  const shownWidget = overlay.widget && widgetOptions.includes(overlay.widget) ? overlay.widget : fallbackW
 
   // Every edit goes through the guard; a rejected edit is explained and never saved.
   const apply = (next: FieldOverlay) => {
-    const problems = checkFieldOverlay(prop, requiredInCode, next)
+    const problems = checkFieldOverlay(entry, next)
     setErrors(problems)
     // A blur with an unchanged value must not save (a PUT bumps the overlay version).
     if (!problems.length && JSON.stringify(sortKeys(next)) !== JSON.stringify(sortKeys(overlay))) onChange(next)
@@ -69,9 +70,16 @@ export function InspectorBody({
         </div>
       )}
 
+      {entry.status === "limited" && (
+        <p className="flex items-start gap-2 text-xs text-muted-foreground">
+          <Badge variant="outline" className="shrink-0">limited</Badge>
+          <span>{entry.note || "Only the overlay properties listed by the catalogue apply."}</span>
+        </p>
+      )}
+
       <Field>
         <FieldLabel htmlFor="ov-label">Label</FieldLabel>
-        <Input id="ov-label" defaultValue={overlay.label ?? ""} placeholder={flat.title ?? fieldKey}
+        <Input id="ov-label" defaultValue={overlay.label ?? ""} placeholder={entry.title ?? fieldKey}
           onBlur={(e) => apply(withProp(overlay, "label", e.target.value.trim()))} />
       </Field>
 
@@ -81,7 +89,7 @@ export function InspectorBody({
           onBlur={(e) => apply(withProp(overlay, "help", e.target.value.trim()))} />
       </Field>
 
-      {kind === "string" && (
+      {entry.overlay.includes("placeholder") && (
         <Field>
           <FieldLabel htmlFor="ov-ph">Placeholder</FieldLabel>
           <Input id="ov-ph" defaultValue={overlay.placeholder ?? ""}
@@ -89,33 +97,37 @@ export function InspectorBody({
         </Field>
       )}
 
-      <Field>
-        <FieldLabel>Shown as</FieldLabel>
-        <Select value={overlay.widget ?? defaultWidget(prop)}
-          onValueChange={(w) => apply(withProp(overlay, "widget", w === defaultWidget(prop) ? undefined : (w as string)))}>
-          <SelectTrigger className="w-full" aria-label="Shown as"><SelectValue /></SelectTrigger>
-          <SelectContent>
-            {allowedWidgets(prop).map((w) => (
-              <SelectItem key={w} value={w}>{w}{w === defaultWidget(prop) ? " (default)" : ""}</SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <FieldDescription>Widgets that can show {kind}: {allowedWidgets(prop).length}.</FieldDescription>
-      </Field>
+      {widgetOptions.length > 0 ? (
+        <Field>
+          <FieldLabel>Shown as</FieldLabel>
+          <Select value={shownWidget}
+            onValueChange={(w) => apply(withProp(overlay, "widget", w === fallbackW ? undefined : (w as string)))}>
+            <SelectTrigger className="w-full" aria-label="Shown as"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              {widgetOptions.map((w) => (
+                <SelectItem key={w} value={w}>{w}{w === defaultW ? " (default)" : ""}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <FieldDescription>Widgets that can show {kind}: {widgetOptions.length}.</FieldDescription>
+        </Field>
+      ) : (
+        <p className="text-xs text-muted-foreground">No widget choice for {kind} fields; the catalogue marks it {entry.status}.</p>
+      )}
 
       {numeric && (
         <div className="grid grid-cols-2 gap-3">
           <Field>
             <FieldLabel htmlFor="ov-min">Minimum</FieldLabel>
-            <Input id="ov-min" type="number" defaultValue={overlay.min ?? ""} placeholder={String(flat.minimum ?? "")}
+            <Input id="ov-min" type="number" defaultValue={overlay.min ?? ""} placeholder={String(entry.limits.minimum ?? "")}
               onBlur={(e) => apply(withProp(overlay, "min", num(e.target.value)))} />
-            {flat.minimum != null && <FieldDescription>code: {flat.minimum}</FieldDescription>}
+            {entry.limits.minimum != null && <FieldDescription>code: {entry.limits.minimum}</FieldDescription>}
           </Field>
           <Field>
             <FieldLabel htmlFor="ov-max">Maximum</FieldLabel>
-            <Input id="ov-max" type="number" defaultValue={overlay.max ?? ""} placeholder={String(flat.maximum ?? "")}
+            <Input id="ov-max" type="number" defaultValue={overlay.max ?? ""} placeholder={String(entry.limits.maximum ?? "")}
               onBlur={(e) => apply(withProp(overlay, "max", num(e.target.value)))} />
-            {flat.maximum != null && <FieldDescription>code: {flat.maximum}</FieldDescription>}
+            {entry.limits.maximum != null && <FieldDescription>code: {entry.limits.maximum}</FieldDescription>}
           </Field>
         </div>
       )}
@@ -140,10 +152,10 @@ export function InspectorBody({
       )}
 
       <Field orientation="horizontal">
-        <Checkbox id="ov-required" checked={requiredInCode || !!overlay.required} disabled={requiredInCode}
+        <Checkbox id="ov-required" checked={entry.required || !!overlay.required} disabled={entry.required}
           onCheckedChange={(on) => apply(withProp(overlay, "required", on ? true : undefined))} />
         <FieldLabel htmlFor="ov-required">Required</FieldLabel>
-        {requiredInCode && <Badge variant="secondary">required in code</Badge>}
+        {entry.required && <Badge variant="secondary">required in code</Badge>}
       </Field>
 
       <Field orientation="horizontal">

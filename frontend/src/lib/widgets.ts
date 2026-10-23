@@ -1,5 +1,7 @@
-// shadcn "Form & Input" components (https://ui.shadcn.com/llms.txt) mapped to what our registry can render.
-// `field` is the key in the backend `showcase` model; `status` says how far the registry goes today.
+// Presentation-only registry of shadcn "Form & Input" components (https://ui.shadcn.com/llms.txt):
+// labels, doc slugs and the showcase field each demo renders. It deliberately says nothing about which
+// widgets a type accepts — that is GET /api/types + GET /api/forms/{form}/fields (Python's WIDGETS).
+// `status` describes how far the three renderers go today (a renderer capability, not a type catalogue).
 export type WidgetStatus = "ready" | "partial" | "planned"
 export type WidgetItem = { slug: string; label: string; field?: string; status: WidgetStatus; note?: string }
 

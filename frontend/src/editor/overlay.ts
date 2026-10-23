@@ -1,5 +1,7 @@
-// Pure logic for the field editor: widget registry and the tighten-only guard.
-// Mirrors WIDGETS / check_overlay in backend/app/forms/layers.py. No React here.
+// Pure logic for the field editor: the tighten-only guard over one field's Python-catalogue entry.
+// Allowed widgets, default widget, code limits and choices come from GET /api/types and
+// GET /api/forms/{form}/fields; this file no longer mirrors the widget registry by hand. No React here.
+import type { FieldCapability } from "@/lib/api"
 
 export type JsonProp = {
   type?: string
@@ -28,21 +30,6 @@ export type FieldOverlay = {
 
 export type Kind = "string" | "integer" | "number" | "boolean" | "enum" | "enum[]" | "date"
 
-export const WIDGETS: Record<string, Kind[]> = {
-  input: ["string", "integer", "number"],
-  textarea: ["string"],
-  password: ["string"],
-  slider: ["integer", "number"],
-  checkbox: ["boolean"],
-  switch: ["boolean"],
-  radio: ["enum"],
-  select: ["enum"],
-  combobox: ["enum"],
-  checkboxes: ["enum[]"],
-  multiselect: ["enum[]"],
-  date: ["date"],
-}
-
 export function flattenOptional(prop: JsonProp): JsonProp {
   if (!prop.anyOf) return prop
   const rest = prop.anyOf.filter((a) => a.type !== "null")
@@ -51,6 +38,7 @@ export function flattenOptional(prop: JsonProp): JsonProp {
   return { ...base, ...rest[0] }
 }
 
+/** Kind of a raw JSON Schema property. The catalogue's `kind` is the authority for fields. */
 export function kindOf(raw: JsonProp): Kind {
   const prop = flattenOptional(raw)
   if (prop.enum) return "enum"
@@ -59,26 +47,23 @@ export function kindOf(raw: JsonProp): Kind {
   return (prop.type as Kind) ?? "string"
 }
 
-export function defaultWidget(raw: JsonProp): string {
-  const kind = kindOf(raw)
-  if (kind === "enum") return (flattenOptional(raw).enum?.length ?? 0) <= 4 ? "radio" : "select"
-  const byKind: Partial<Record<Kind, string>> = { boolean: "checkbox", "enum[]": "checkboxes", date: "date" }
-  return byKind[kind] ?? "input"
-}
+/** Widgets the server allows for this field, in the server's order. */
+export const allowedWidgets = (entry: FieldCapability): string[] => entry.widgets
 
-export const allowedWidgets = (raw: JsonProp): string[] =>
-  Object.keys(WIDGETS).filter((w) => WIDGETS[w].includes(kindOf(raw)))
+/** The server's default widget (empty when the type has no widget choice). */
+export const defaultWidget = (entry: FieldCapability): string => entry.default_widget ?? ""
 
-/** Tighten-only: returns the reasons an overlay would break or loosen the code's contract. */
-export function checkFieldOverlay(raw: JsonProp, requiredInCode: boolean, o: FieldOverlay): string[] {
-  const prop = flattenOptional(raw)
-  const kind = kindOf(raw)
+/** Tighten-only: returns the reasons an overlay would break or loosen the code's contract.
+ *  `entry` is the field's catalogue entry (GET /api/forms/{form}/fields), so the allowed widgets,
+ *  status, code limits and choices are exactly what the Python side publishes. */
+export function checkFieldOverlay(entry: FieldCapability, o: FieldOverlay): string[] {
+  const kind = entry.kind ?? entry.type
   const errors: string[] = []
-  if (o.widget && !WIDGETS[o.widget]?.includes(kind)) errors.push(`widget '${o.widget}' can't render ${kind} fields`)
-  if (o.required === false && requiredInCode) errors.push("required in code, can't be made optional")
-  if (o.hidden && (requiredInCode || o.required)) errors.push("a required field can't be hidden")
+  if (o.widget && !entry.widgets.includes(o.widget)) errors.push(`widget '${o.widget}' can't render ${kind} fields`)
+  if (o.required === false && entry.required) errors.push("required in code, can't be made optional")
+  if (o.hidden && (entry.required || o.required)) errors.push("a required field can't be hidden")
   if (o.choices) {
-    const allowed = prop.enum ?? prop.items?.enum
+    const allowed = entry.choices
     if (!allowed) errors.push("choices only apply to enum fields")
     else if (o.choices.length === 0) errors.push("choices can't be empty")
     else {
@@ -86,8 +71,9 @@ export function checkFieldOverlay(raw: JsonProp, requiredInCode: boolean, o: Fie
       if (extra.length) errors.push(`choices ${extra.join(", ")} not allowed by code`)
     }
   }
-  if (o.min != null && prop.minimum != null && o.min < prop.minimum) errors.push(`min ${o.min} is looser than code (${prop.minimum})`)
-  if (o.max != null && prop.maximum != null && o.max > prop.maximum) errors.push(`max ${o.max} is looser than code (${prop.maximum})`)
+  const { minimum, maximum } = entry.limits
+  if (o.min != null && minimum != null && o.min < minimum) errors.push(`min ${o.min} is looser than code (${minimum})`)
+  if (o.max != null && maximum != null && o.max > maximum) errors.push(`max ${o.max} is looser than code (${maximum})`)
   return errors
 }
 

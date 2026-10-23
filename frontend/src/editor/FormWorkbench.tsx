@@ -14,12 +14,16 @@ import {
 import { JsonFormsRenderer } from "@/renderers/jsonforms"
 import { RjsfRenderer } from "@/renderers/rjsf"
 import { TanstackFormRenderer } from "@/renderers/tanstack"
+import { catalogueFields, controllersFor, findCatalogueField } from "./catalogue"
 import { EditableForm, type FieldTags } from "./EditableForm"
+import { FieldList } from "./FieldList"
 import { InspectorBody, type Dependency } from "./InspectorBody"
 import { LayoutEditor } from "./LayoutEditor"
 import { cleanLayout, fitSpans, layoutFromUischema, splitOverflow, type LayoutRow } from "./layout"
-import { type FieldOverlay, type JsonProp } from "./overlay"
+import { type FieldOverlay } from "./overlay"
 import { overlayToYaml } from "./overlayYaml"
+import { TypesTable } from "./TypesTable"
+import { useCatalogue } from "./useCatalogue"
 
 export type Renderer = "tanstack" | "rjsf" | "jsonforms"
 type Values = Record<string, unknown>
@@ -54,6 +58,8 @@ export function FormWorkbench({ form, client, renderer: initial = "tanstack", lo
   const [edit, setEdit] = useState(false)
   const [sel, setSel] = useState<string | null>(null)
   const [tab, setTab] = useState("overlay")
+  const catalogue = useCatalogue(form)
+  const catalogueItems = useMemo(() => catalogueFields(catalogue.fields), [catalogue.fields])
   const select = useCallback((k: string | null) => { setSel(k); if (k) setTab("inspector") }, [])
 
   const reload = useCallback(async () => {
@@ -114,31 +120,47 @@ export function FormWorkbench({ form, client, renderer: initial = "tanstack", lo
   }, [overlay])
 
   if (loadError) return <p role="alert" className="p-6 text-destructive">Could not load {form}/{client}: {loadError}</p>
-  if (!spec || !code) return <p className="p-6 text-muted-foreground">Loading…</p>
+  if (catalogue.error) return <p role="alert" className="p-6 text-destructive">Could not load the type catalogue for {form}: {catalogue.error}</p>
+  if (!spec || !code || catalogue.loading) return <p className="p-6 text-muted-foreground">Loading…</p>
 
   const props = spec.schema.properties
-  const controllers = Object.entries(props).filter(([k, p]) => p.type === "boolean" && k !== sel).map(([key, p]) => ({ key, label: p.title ?? key }))
+  const selectedField = sel ? findCatalogueField(catalogueItems, sel) : undefined
+  const controllers = selectedField
+    ? controllersFor(catalogueItems, selectedField).map((c) => ({
+        key: c.key,
+        label: `${c.title}${c.branches.length ? ` (${c.branches.join(" · ")})` : ""}`,
+      }))
+    : []
   const common = { schema: spec.schema, uischema: spec.uischema, value, onChange: setValue, errors }
   const hiddenFields = Object.entries(overlay.fields ?? {}).filter(([k, o]) => o.hidden && code.properties[k])
     .map(([key]) => ({ key, label: (code.properties[key].title as string | undefined) ?? key }))
   const run = async () => setErrors((await validate(form, client, value)).errors)
   const reset = async () => { setValue({}); setErrors([]); setEpoch((n) => n + 1); setSel(null); await persist({}) }
 
-  const inspector = sel && code.properties[sel] ? (
+  const inspector = (
     <div className="space-y-3">
-      <div>
-        <p className="font-mono text-sm font-medium">{sel}</p>
-        <p className="text-xs text-muted-foreground">editing layer <b>{client}</b></p>
-      </div>
-      <InspectorBody
-        key={`${client}/${form}/${sel}`}
-        fieldKey={sel} prop={code.properties[sel] as unknown as JsonProp} requiredInCode={(code.required ?? []).includes(sel)}
-        overlay={(overlay.fields?.[sel]) || {}} layerName={client}
-        onChange={(next) => setField(sel, next)} onReset={() => { setField(sel, {}); setDependency(null) }}
-        controllers={controllers} dependency={dependency} onDependencyChange={setDependency}
-      />
+      <FieldList items={catalogueItems} selected={sel} onSelect={(key) => select(key)} />
+      {selectedField ? (
+        <div className="space-y-3">
+          <div>
+            <p className="font-mono text-sm font-medium">{selectedField.key}</p>
+            <p className="text-xs text-muted-foreground">
+              {selectedField.entry.title ?? selectedField.key}
+              {selectedField.branches.length > 0 && ` · ${selectedField.branches.join(" · ")}`}
+              {" · "}editing layer <b>{client}</b>
+            </p>
+          </div>
+          <InspectorBody
+            key={`${client}/${form}/${selectedField.key}`}
+            fieldKey={selectedField.key} entry={selectedField.entry}
+            overlay={(overlay.fields?.[selectedField.key]) || {}} layerName={client}
+            onChange={(next) => setField(selectedField.key, next)} onReset={() => { setField(selectedField.key, {}); setDependency(null) }}
+            controllers={controllers} dependency={dependency} onDependencyChange={setDependency}
+          />
+        </div>
+      ) : <p className="text-sm text-muted-foreground">Select a field in the list, in the form (click it, or its Edit pill). Esc deselects.</p>}
     </div>
-  ) : <p className="text-sm text-muted-foreground">Select a field in the form (click it, or its Edit pill). Esc deselects.</p>
+  )
 
   const tabs = [
     ...(edit ? [{ id: "inspector", label: "Inspector", content: inspector }] : []),
@@ -146,6 +168,7 @@ export function FormWorkbench({ form, client, renderer: initial = "tanstack", lo
     { id: "value", label: "Value", content: <CodeBlock label="Current value">{JSON.stringify(value, null, 2)}</CodeBlock> },
     { id: "uischema", label: "UI schema", content: <CodeBlock label="UI schema">{JSON.stringify(spec.uischema, null, 2)}</CodeBlock> },
     { id: "schema", label: "JSON Schema", content: <CodeBlock label="JSON Schema">{JSON.stringify(spec.schema, null, 2)}</CodeBlock> },
+    { id: "types", label: "Types", content: <TypesTable types={catalogue.types} /> },
   ]
   const activeTab = tabs.some((t) => t.id === tab) ? tab : "overlay"
 

@@ -1,6 +1,5 @@
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import { InspectorBody, type InspectorBodyProps } from "./InspectorBody"
-import { kindOf } from "./overlay"
 
 export type { Dependency } from "./InspectorBody"
 
@@ -18,7 +17,7 @@ export function FieldInspectorPanel({ open, onOpenChange, ...body }: FieldInspec
         <SheetHeader>
           <SheetTitle className="font-mono">{body.fieldKey}</SheetTitle>
           <SheetDescription>
-            {kindOf(body.prop)} · editing layer <b>{body.layerName}</b>
+            {body.entry.kind ?? body.entry.type} · editing layer <b>{body.layerName}</b>
           </SheetDescription>
         </SheetHeader>
         <InspectorBody {...body} className="px-4 pb-4" />
