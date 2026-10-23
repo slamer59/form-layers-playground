@@ -5,6 +5,7 @@ import { useMemo, useRef } from 'react'
 import { useRjsfA11yRepairs } from '@/lib/rjsfA11y'
 import { RowObjectFieldTemplate } from './RowObjectFieldTemplate'
 import { deriveRjsf, type RjsfSpec } from './deriveRjsf'
+import { widgets } from './widgets'
 
 export type FormError = { path: string[]; message: string }
 
@@ -47,6 +48,7 @@ export function RjsfRenderer({ schema, uischema, rjsf, value, onChange, errors =
       uiSchema={spec.uiSchema as UiSchema}
       validator={validator}
       templates={{ ObjectFieldTemplate: RowObjectFieldTemplate }}
+      widgets={widgets}
       formData={value}
       extraErrors={extraErrors}
       noHtml5Validate

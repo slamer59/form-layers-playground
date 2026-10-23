@@ -1,12 +1,24 @@
 // Written for this playground: uischema `widget` overrides, carried on the schema as `x-widget`.
 import type { ReactElement } from "react";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Combobox } from "@/components/ui/combobox";
+import { DatePicker } from "@/components/ui/date-picker";
 import { Input } from "@/components/ui/input";
+import {
+	InputGroup,
+	InputGroupAddon,
+	InputGroupInput,
+	InputGroupText,
+} from "@/components/ui/input-group";
+import { InputOTP } from "@/components/ui/input-otp";
 import { Label } from "@/components/ui/label";
+import { NativeSelect } from "@/components/ui/native-select";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
+import { Toggle } from "@/components/ui/toggle";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { SchemaFormInputEnum } from "./schema-form-input-enum";
 import { SchemaFormInputStringFormatPassword } from "./schema-form-input-string-format-password";
 import type { SchemaObject } from "./types/json-schema";
@@ -35,6 +47,11 @@ export const widgetNames = [
 	"checkboxes",
 	"multiselect",
 	"date",
+	"input-otp",
+	"input-group",
+	"toggle",
+	"toggle-group",
+	"native-select",
 ] as const;
 export type WidgetName = (typeof widgetNames)[number];
 
@@ -210,15 +227,130 @@ export function renderWidget({
 		case "date":
 			if (property.type === "string") {
 				return (
-					<Input
+					<DatePicker
 						id={id}
-						type="date"
-						value={typeof value === "string" ? value : ""}
-						onChange={(e) => onValueChange(e.target.value || undefined)}
+						value={typeof value === "string" ? value : undefined}
+						onChange={onValueChange}
+						placeholder={placeholder ?? "Pick a date"}
+						ariaLabel={property.title}
 					/>
 				);
 			}
 			return null;
+		case "input-otp":
+			if (property.type === "string") {
+				return (
+					<InputOTP
+						id={id}
+						value={typeof value === "string" ? value : ""}
+						onValueChange={(next) => onValueChange(next || undefined)}
+					/>
+				);
+			}
+			return null;
+		case "input-group":
+			if (numeric) {
+				return (
+					<InputGroup>
+						<InputGroupAddon>
+							<InputGroupText>https://</InputGroupText>
+						</InputGroupAddon>
+						<InputGroupInput
+							id={id}
+							type="number"
+							value={typeof value === "number" ? String(value) : ""}
+							placeholder={placeholder}
+							aria-label={property.title}
+							onChange={(e) =>
+								onValueChange(
+									e.target.value === "" ? undefined : Number(e.target.value),
+								)
+							}
+						/>
+					</InputGroup>
+				);
+			}
+			if (property.type === "string") {
+				return (
+					<InputGroup>
+						<InputGroupAddon>
+							<InputGroupText>https://</InputGroupText>
+						</InputGroupAddon>
+						<InputGroupInput
+							id={id}
+							value={typeof value === "string" ? value : ""}
+							placeholder={placeholder}
+							aria-label={property.title}
+							onChange={(e) => onValueChange(e.target.value || undefined)}
+						/>
+					</InputGroup>
+				);
+			}
+			return null;
+		case "toggle":
+			if (property.type === "boolean") {
+				return (
+					<Toggle
+						id={id}
+						type="button"
+						variant="outline"
+						pressed={value === true}
+						onPressedChange={(pressed) => onValueChange(pressed)}
+						aria-label={property.title}
+					>
+						{value === true ? "On" : "Off"}
+					</Toggle>
+				);
+			}
+			return null;
+		case "toggle-group":
+		case "native-select": {
+			const options = isScalarType(property) ? getOptionsForScalar(property) : undefined;
+			if (!options || property.type === "boolean") return null;
+			const selected = options.find((option) => option.value === value);
+			if (widget === "toggle-group") {
+				return (
+					<ToggleGroup
+						type="single"
+						value={selected ? String(selected.value) : ""}
+						onValueChange={(next) => {
+							const option = options.find((o) => String(o.value) === next);
+							onValueChange(next === "" ? undefined : option?.value);
+						}}
+						aria-label={property.title}
+					>
+						{options.map((option) => (
+							<ToggleGroupItem
+								key={String(option.value)}
+								value={String(option.value)}
+							>
+								{option.label}
+							</ToggleGroupItem>
+						))}
+					</ToggleGroup>
+				);
+			}
+			return (
+				<NativeSelect
+					id={id}
+					value={selected ? String(selected.value) : ""}
+					aria-label={property.title}
+					onChange={(e) => {
+						const option = options.find(
+							(o) => String(o.value) === e.target.value,
+						);
+						onValueChange(option?.value);
+					}}
+				>
+					<option value="">{placeholder ?? "Select..."}</option>
+					{options.map((option) => (
+						<option key={String(option.value)} value={String(option.value)}>
+							{option.label}
+						</option>
+					))}
+				</NativeSelect>
+			);
+		}
 		case "slider":
 			if (numeric) {
 				return (
@@ -259,8 +391,7 @@ export function renderWidget({
 				<Radios options={options} value={value} onValueChange={onValueChange} id={id} />
 			) : null;
 		}
-		case "select":
-		case "combobox": {
+		case "select": {
 			const options = isScalarType(property) ? getOptionsForScalar(property) : undefined;
 			if (options && property.type !== "boolean") {
 				return (
@@ -274,6 +405,20 @@ export function renderWidget({
 				);
 			}
 			return null;
+		}
+		case "combobox": {
+			const options = isScalarType(property) ? getOptionsForScalar(property) : undefined;
+			if (!options || property.type === "boolean") return null;
+			return (
+				<Combobox
+					id={id}
+					value={value as PrimitiveProperty | undefined}
+					options={options}
+					placeholder={placeholder}
+					onChange={onValueChange}
+					ariaLabel={property.title}
+				/>
+			);
 		}
 		case "checkboxes":
 		case "multiselect":
