@@ -101,30 +101,6 @@ class Nasty(BaseModel):
     tree: TreeNode = Field(default_factory=lambda: TreeNode(label="root"))
 
 
-# ---- showcase: one field per widget the registry knows ---------------------- #
-class Showcase(BaseModel):
-    """Every widget of the registry (layers.WIDGETS) once, with its default UI.
-    Titles name the widget so each renderer's output can be compared side by side."""
-
-    input_text: str = Field("", title="Input (text)", json_schema_extra=ui(placeholder="Type here"))
-    input_number: int = Field(42, title="Input (number)")
-    textarea: str = Field("", title="Textarea", json_schema_extra=ui(widget="textarea"))
-    password: str = Field("", title="Password", json_schema_extra=ui(widget="password"))
-    slider: int = Field(30, ge=0, le=100, title="Slider", json_schema_extra=ui(widget="slider"))
-    checkbox: bool = Field(False, title="Checkbox")
-    switch: bool = Field(True, title="Switch", json_schema_extra=ui(widget="switch"))
-    radio: Literal["small", "medium", "large"] = Field("medium", title="Radio group")
-    select: Literal["fr", "de", "es", "it", "nl", "pt"] = Field("fr", title="Select")
-    combobox: Literal["python", "typescript", "rust", "go", "zig"] = Field(
-        "python", title="Combobox", json_schema_extra=ui(widget="combobox")
-    )
-    checkboxes: list[Literal["red", "green", "blue"]] = Field(default_factory=list, title="Checkboxes")
-    multiselect: list[Literal["red", "green", "blue", "yellow", "black"]] = Field(
-        default_factory=list, title="Multi-select", json_schema_extra=ui(widget="multiselect")
-    )
-    date_: date | None = Field(None, title="Date")
-
-
 # ---- address: a REAL discriminated union ------------------------------------ #
 # `address.country` picks the model; the server validates the selected branch only, so a US
 # zip on a FR address is an error at ["address", "postal_code"] (the union tag Pydantic puts
@@ -234,6 +210,32 @@ class AddressBook(BaseModel):
     ship_to_other: bool = Field(False, title="Ship to a different address")
     billing_address: Optional[AnyAddress] = Field(None, title="Billing address", json_schema_extra=ui(widget="select"))
     check_dependencies = dependency_validator(("ship_to_other", "billing_address"))
+
+
+# ---- showcase: one field per widget the registry knows ---------------------- #
+class Showcase(BaseModel):
+    """Every widget of the registry (layers.WIDGETS) once, with its default UI.
+    Titles name the widget so each renderer's output can be compared side by side."""
+
+    input_text: str = Field("", title="Input (text)", json_schema_extra=ui(placeholder="Type here"))
+    input_number: int = Field(42, title="Input (number)")
+    textarea: str = Field("", title="Textarea", json_schema_extra=ui(widget="textarea"))
+    password: str = Field("", title="Password", json_schema_extra=ui(widget="password"))
+    slider: int = Field(30, ge=0, le=100, title="Slider", json_schema_extra=ui(widget="slider"))
+    checkbox: bool = Field(False, title="Checkbox")
+    switch: bool = Field(True, title="Switch", json_schema_extra=ui(widget="switch"))
+    radio: Literal["small", "medium", "large"] = Field("medium", title="Radio group")
+    select: Literal["fr", "de", "es", "it", "nl", "pt"] = Field("fr", title="Select")
+    combobox: Literal["python", "typescript", "rust", "go", "zig"] = Field(
+        "python", title="Combobox", json_schema_extra=ui(widget="combobox")
+    )
+    checkboxes: list[Literal["red", "green", "blue"]] = Field(default_factory=list, title="Checkboxes")
+    multiselect: list[Literal["red", "green", "blue", "yellow", "black"]] = Field(
+        default_factory=list, title="Multi-select", json_schema_extra=ui(widget="multiselect")
+    )
+    date_: date | None = Field(None, title="Date")
+    # discriminated union in the show-case too: pick the country, one branch sub-form shows
+    address: AnyAddress = Field(title="Address", json_schema_extra=ui(widget="select"))
 
 
 FORMS: dict[str, type[BaseModel]] = {

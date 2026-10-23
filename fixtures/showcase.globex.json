@@ -1,5 +1,303 @@
 {
   "schema": {
+    "$defs": {
+      "DeAddress": {
+        "properties": {
+          "country": {
+            "const": "DE",
+            "title": "Country",
+            "type": "string"
+          },
+          "street": {
+            "minLength": 1,
+            "title": "Street and number",
+            "type": "string"
+          },
+          "postal_code": {
+            "pattern": "^\\d{5}$",
+            "title": "Postleitzahl",
+            "type": "string",
+            "x-ui": {
+              "placeholder": "10115"
+            }
+          },
+          "city": {
+            "minLength": 1,
+            "title": "City",
+            "type": "string",
+            "x-ui": {
+              "span": 2
+            }
+          }
+        },
+        "required": [
+          "country",
+          "street",
+          "postal_code",
+          "city"
+        ],
+        "title": "Germany",
+        "type": "object",
+        "x-ui": {
+          "layout": [
+            {
+              "columns": 3,
+              "fields": [
+                "postal_code",
+                "city"
+              ]
+            }
+          ]
+        }
+      },
+      "FrAddress": {
+        "properties": {
+          "country": {
+            "const": "FR",
+            "title": "Country",
+            "type": "string"
+          },
+          "street": {
+            "minLength": 1,
+            "title": "Street",
+            "type": "string",
+            "x-ui": {
+              "placeholder": "12 rue de Rivoli"
+            }
+          },
+          "postal_code": {
+            "pattern": "^\\d{5}$",
+            "title": "Postal code",
+            "type": "string",
+            "x-ui": {
+              "placeholder": "75001",
+              "span": 1
+            }
+          },
+          "city": {
+            "minLength": 1,
+            "title": "City",
+            "type": "string"
+          },
+          "has_cedex": {
+            "default": false,
+            "title": "Business address (CEDEX)",
+            "type": "boolean"
+          },
+          "cedex": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "CEDEX",
+            "x-ui": {
+              "placeholder": "CEDEX 09"
+            }
+          }
+        },
+        "required": [
+          "country",
+          "street",
+          "postal_code",
+          "city"
+        ],
+        "title": "France",
+        "type": "object",
+        "x-ui": {
+          "layout": [
+            {
+              "columns": 2,
+              "fields": [
+                "postal_code",
+                "city"
+              ]
+            }
+          ]
+        }
+      },
+      "JpAddress": {
+        "properties": {
+          "country": {
+            "const": "JP",
+            "title": "Country",
+            "type": "string"
+          },
+          "prefecture": {
+            "enum": [
+              "Tokyo",
+              "Osaka",
+              "Kyoto",
+              "Hokkaido",
+              "Fukuoka",
+              "Aichi"
+            ],
+            "title": "Prefecture",
+            "type": "string",
+            "x-ui": {
+              "widget": "select"
+            }
+          },
+          "city": {
+            "minLength": 1,
+            "title": "City",
+            "type": "string"
+          },
+          "street": {
+            "minLength": 1,
+            "title": "Street",
+            "type": "string"
+          },
+          "postal_code": {
+            "pattern": "^\\d{3}-\\d{4}$",
+            "title": "Postal code",
+            "type": "string",
+            "x-ui": {
+              "placeholder": "150-0002"
+            }
+          },
+          "building": {
+            "default": false,
+            "title": "Building or apartment block",
+            "type": "boolean"
+          },
+          "building_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Building name",
+            "x-ui": {
+              "placeholder": "Hikari Heights"
+            }
+          }
+        },
+        "required": [
+          "country",
+          "prefecture",
+          "city",
+          "street",
+          "postal_code"
+        ],
+        "title": "Japan",
+        "type": "object",
+        "x-ui": {
+          "layout": [
+            {
+              "columns": 2,
+              "fields": [
+                "postal_code",
+                "prefecture"
+              ]
+            },
+            {
+              "columns": 2,
+              "fields": [
+                "city",
+                "street"
+              ]
+            }
+          ]
+        }
+      },
+      "UsAddress": {
+        "properties": {
+          "country": {
+            "const": "US",
+            "title": "Country",
+            "type": "string"
+          },
+          "street": {
+            "minLength": 1,
+            "title": "Street address",
+            "type": "string"
+          },
+          "city": {
+            "minLength": 1,
+            "title": "City",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "CA",
+              "NY",
+              "TX",
+              "WA",
+              "FL",
+              "IL"
+            ],
+            "title": "State",
+            "type": "string",
+            "x-ui": {
+              "widget": "select"
+            }
+          },
+          "zip": {
+            "pattern": "^\\d{5}(-\\d{4})?$",
+            "title": "ZIP code",
+            "type": "string",
+            "x-ui": {
+              "placeholder": "78701 or 78701-1234"
+            }
+          },
+          "apartment": {
+            "default": false,
+            "title": "Apartment or suite",
+            "type": "boolean"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Unit",
+            "x-ui": {
+              "placeholder": "Apt 4B"
+            }
+          }
+        },
+        "required": [
+          "country",
+          "street",
+          "city",
+          "state",
+          "zip"
+        ],
+        "title": "United States",
+        "type": "object",
+        "x-ui": {
+          "layout": [
+            {
+              "columns": 2,
+              "fields": [
+                "city",
+                "state"
+              ]
+            },
+            {
+              "columns": 2,
+              "fields": [
+                "zip"
+              ]
+            }
+          ]
+        }
+      }
+    },
     "description": "Every widget of the registry (layers.WIDGETS) once, with its default UI.\nTitles name the widget so each renderer's output can be compared side by side.",
     "properties": {
       "input_text": {
@@ -105,8 +403,37 @@
         "title": "Date",
         "format": "date",
         "type": "string"
+      },
+      "address": {
+        "discriminator": {
+          "mapping": {
+            "DE": "#/$defs/DeAddress",
+            "FR": "#/$defs/FrAddress",
+            "JP": "#/$defs/JpAddress",
+            "US": "#/$defs/UsAddress"
+          },
+          "propertyName": "country"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/$defs/FrAddress"
+          },
+          {
+            "$ref": "#/$defs/DeAddress"
+          },
+          {
+            "$ref": "#/$defs/UsAddress"
+          },
+          {
+            "$ref": "#/$defs/JpAddress"
+          }
+        ],
+        "title": "Address"
       }
     },
+    "required": [
+      "address"
+    ],
     "title": "Showcase",
     "type": "object"
   },
@@ -204,11 +531,313 @@
         "options": {
           "widget": "date"
         }
+      },
+      {
+        "type": "Control",
+        "scope": "#/properties/address",
+        "options": {
+          "widget": "select"
+        }
       }
     ]
   },
   "rjsf": {
     "schema": {
+      "$defs": {
+        "DeAddress": {
+          "properties": {
+            "country": {
+              "const": "DE",
+              "title": "Country",
+              "type": "string"
+            },
+            "street": {
+              "minLength": 1,
+              "title": "Street and number",
+              "type": "string"
+            },
+            "postal_code": {
+              "pattern": "^\\d{5}$",
+              "title": "Postleitzahl",
+              "type": "string",
+              "x-ui": {
+                "placeholder": "10115"
+              }
+            },
+            "city": {
+              "minLength": 1,
+              "title": "City",
+              "type": "string",
+              "x-ui": {
+                "span": 2
+              }
+            }
+          },
+          "required": [
+            "country",
+            "street",
+            "postal_code",
+            "city"
+          ],
+          "title": "Germany",
+          "type": "object",
+          "x-ui": {
+            "layout": [
+              {
+                "columns": 3,
+                "fields": [
+                  "postal_code",
+                  "city"
+                ]
+              }
+            ]
+          }
+        },
+        "FrAddress": {
+          "properties": {
+            "country": {
+              "const": "FR",
+              "title": "Country",
+              "type": "string"
+            },
+            "street": {
+              "minLength": 1,
+              "title": "Street",
+              "type": "string",
+              "x-ui": {
+                "placeholder": "12 rue de Rivoli"
+              }
+            },
+            "postal_code": {
+              "pattern": "^\\d{5}$",
+              "title": "Postal code",
+              "type": "string",
+              "x-ui": {
+                "placeholder": "75001",
+                "span": 1
+              }
+            },
+            "city": {
+              "minLength": 1,
+              "title": "City",
+              "type": "string"
+            },
+            "has_cedex": {
+              "default": false,
+              "title": "Business address (CEDEX)",
+              "type": "boolean"
+            },
+            "cedex": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "CEDEX",
+              "x-ui": {
+                "placeholder": "CEDEX 09"
+              }
+            }
+          },
+          "required": [
+            "country",
+            "street",
+            "postal_code",
+            "city"
+          ],
+          "title": "France",
+          "type": "object",
+          "x-ui": {
+            "layout": [
+              {
+                "columns": 2,
+                "fields": [
+                  "postal_code",
+                  "city"
+                ]
+              }
+            ]
+          }
+        },
+        "JpAddress": {
+          "properties": {
+            "country": {
+              "const": "JP",
+              "title": "Country",
+              "type": "string"
+            },
+            "prefecture": {
+              "enum": [
+                "Tokyo",
+                "Osaka",
+                "Kyoto",
+                "Hokkaido",
+                "Fukuoka",
+                "Aichi"
+              ],
+              "title": "Prefecture",
+              "type": "string",
+              "x-ui": {
+                "widget": "select"
+              }
+            },
+            "city": {
+              "minLength": 1,
+              "title": "City",
+              "type": "string"
+            },
+            "street": {
+              "minLength": 1,
+              "title": "Street",
+              "type": "string"
+            },
+            "postal_code": {
+              "pattern": "^\\d{3}-\\d{4}$",
+              "title": "Postal code",
+              "type": "string",
+              "x-ui": {
+                "placeholder": "150-0002"
+              }
+            },
+            "building": {
+              "default": false,
+              "title": "Building or apartment block",
+              "type": "boolean"
+            },
+            "building_name": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Building name",
+              "x-ui": {
+                "placeholder": "Hikari Heights"
+              }
+            }
+          },
+          "required": [
+            "country",
+            "prefecture",
+            "city",
+            "street",
+            "postal_code"
+          ],
+          "title": "Japan",
+          "type": "object",
+          "x-ui": {
+            "layout": [
+              {
+                "columns": 2,
+                "fields": [
+                  "postal_code",
+                  "prefecture"
+                ]
+              },
+              {
+                "columns": 2,
+                "fields": [
+                  "city",
+                  "street"
+                ]
+              }
+            ]
+          }
+        },
+        "UsAddress": {
+          "properties": {
+            "country": {
+              "const": "US",
+              "title": "Country",
+              "type": "string"
+            },
+            "street": {
+              "minLength": 1,
+              "title": "Street address",
+              "type": "string"
+            },
+            "city": {
+              "minLength": 1,
+              "title": "City",
+              "type": "string"
+            },
+            "state": {
+              "enum": [
+                "CA",
+                "NY",
+                "TX",
+                "WA",
+                "FL",
+                "IL"
+              ],
+              "title": "State",
+              "type": "string",
+              "x-ui": {
+                "widget": "select"
+              }
+            },
+            "zip": {
+              "pattern": "^\\d{5}(-\\d{4})?$",
+              "title": "ZIP code",
+              "type": "string",
+              "x-ui": {
+                "placeholder": "78701 or 78701-1234"
+              }
+            },
+            "apartment": {
+              "default": false,
+              "title": "Apartment or suite",
+              "type": "boolean"
+            },
+            "unit": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Unit",
+              "x-ui": {
+                "placeholder": "Apt 4B"
+              }
+            }
+          },
+          "required": [
+            "country",
+            "street",
+            "city",
+            "state",
+            "zip"
+          ],
+          "title": "United States",
+          "type": "object",
+          "x-ui": {
+            "layout": [
+              {
+                "columns": 2,
+                "fields": [
+                  "city",
+                  "state"
+                ]
+              },
+              {
+                "columns": 2,
+                "fields": [
+                  "zip"
+                ]
+              }
+            ]
+          }
+        }
+      },
       "description": "Every widget of the registry (layers.WIDGETS) once, with its default UI.\nTitles name the widget so each renderer's output can be compared side by side.",
       "properties": {
         "input_text": {
@@ -315,8 +944,28 @@
           "title": "Date",
           "format": "date",
           "type": "string"
+        },
+        "address": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/FrAddress"
+            },
+            {
+              "$ref": "#/$defs/DeAddress"
+            },
+            {
+              "$ref": "#/$defs/UsAddress"
+            },
+            {
+              "$ref": "#/$defs/JpAddress"
+            }
+          ],
+          "title": "Address"
         }
       },
+      "required": [
+        "address"
+      ],
       "title": "Showcase",
       "type": "object"
     },
@@ -357,6 +1006,35 @@
       "date_": {
         "ui:widget": "date"
       },
+      "address": {
+        "country": {
+          "ui:widget": "hidden"
+        },
+        "street": {
+          "ui:placeholder": "12 rue de Rivoli"
+        },
+        "postal_code": {
+          "ui:placeholder": "75001"
+        },
+        "cedex": {
+          "ui:placeholder": "CEDEX 09"
+        },
+        "state": {
+          "ui:widget": "select"
+        },
+        "zip": {
+          "ui:placeholder": "78701 or 78701-1234"
+        },
+        "unit": {
+          "ui:placeholder": "Apt 4B"
+        },
+        "prefecture": {
+          "ui:widget": "select"
+        },
+        "building_name": {
+          "ui:placeholder": "Hikari Heights"
+        }
+      },
       "ui:order": [
         "input_text",
         "input_number",
@@ -371,6 +1049,7 @@
         "checkboxes",
         "multiselect",
         "date_",
+        "address",
         "*"
       ]
     }

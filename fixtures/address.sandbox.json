@@ -373,6 +373,23 @@
       {
         "if": {
           "properties": {
+            "ship_to_other": {
+              "const": true
+            }
+          },
+          "required": [
+            "ship_to_other"
+          ]
+        },
+        "then": {
+          "required": [
+            "billing_address"
+          ]
+        }
+      },
+      {
+        "if": {
+          "properties": {
             "address": {
               "type": "object",
               "properties": {
@@ -466,23 +483,6 @@
           },
           "required": [
             "address"
-          ]
-        }
-      },
-      {
-        "if": {
-          "properties": {
-            "ship_to_other": {
-              "const": true
-            }
-          },
-          "required": [
-            "ship_to_other"
-          ]
-        },
-        "then": {
-          "required": [
-            "billing_address"
           ]
         }
       },
@@ -1455,6 +1455,23 @@
         {
           "if": {
             "properties": {
+              "ship_to_other": {
+                "const": true
+              }
+            },
+            "required": [
+              "ship_to_other"
+            ]
+          },
+          "then": {
+            "required": [
+              "billing_address"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
               "address": {
                 "type": "object",
                 "properties": {
@@ -1548,23 +1565,6 @@
             },
             "required": [
               "address"
-            ]
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "ship_to_other": {
-                "const": true
-              }
-            },
-            "required": [
-              "ship_to_other"
-            ]
-          },
-          "then": {
-            "required": [
-              "billing_address"
             ]
           }
         },

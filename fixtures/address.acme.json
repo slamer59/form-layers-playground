@@ -373,6 +373,23 @@
       {
         "if": {
           "properties": {
+            "ship_to_other": {
+              "const": true
+            }
+          },
+          "required": [
+            "ship_to_other"
+          ]
+        },
+        "then": {
+          "required": [
+            "billing_address"
+          ]
+        }
+      },
+      {
+        "if": {
+          "properties": {
             "address": {
               "type": "object",
               "properties": {
@@ -466,23 +483,6 @@
           },
           "required": [
             "address"
-          ]
-        }
-      },
-      {
-        "if": {
-          "properties": {
-            "ship_to_other": {
-              "const": true
-            }
-          },
-          "required": [
-            "ship_to_other"
-          ]
-        },
-        "then": {
-          "required": [
-            "billing_address"
           ]
         }
       },
@@ -613,9 +613,7 @@
                     "type": "Control",
                     "scope": "#/properties/address/properties/cedex",
                     "label": "CEDEX code",
-                    "options": {
-                      "help": "Business mail routing code, e.g. CEDEX 09"
-                    },
+                    "options": {},
                     "rule": {
                       "effect": "SHOW",
                       "condition": {
@@ -636,7 +634,7 @@
                   {
                     "type": "Control",
                     "scope": "#/properties/address/properties/unit",
-                    "label": "Apartment / suite number",
+                    "label": "Apartment or unit",
                     "options": {},
                     "rule": {
                       "effect": "SHOW",
@@ -1494,6 +1492,23 @@
         {
           "if": {
             "properties": {
+              "ship_to_other": {
+                "const": true
+              }
+            },
+            "required": [
+              "ship_to_other"
+            ]
+          },
+          "then": {
+            "required": [
+              "billing_address"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
               "address": {
                 "type": "object",
                 "properties": {
@@ -1587,23 +1602,6 @@
             },
             "required": [
               "address"
-            ]
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "ship_to_other": {
-                "const": true
-              }
-            },
-            "required": [
-              "ship_to_other"
-            ]
-          },
-          "then": {
-            "required": [
-              "billing_address"
             ]
           }
         },
@@ -2102,8 +2100,7 @@
         },
         "cedex": {
           "ui:placeholder": "CEDEX 09",
-          "ui:title": "CEDEX code",
-          "ui:help": "Business mail routing code, e.g. CEDEX 09"
+          "ui:title": "CEDEX code"
         },
         "state": {
           "ui:widget": "select"
@@ -2113,7 +2110,7 @@
         },
         "unit": {
           "ui:placeholder": "Apt 4B",
-          "ui:title": "Apartment / suite number"
+          "ui:title": "Apartment or unit"
         },
         "prefecture": {
           "ui:widget": "select"
