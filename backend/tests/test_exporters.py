@@ -44,25 +44,28 @@ def test_address_union_rjsf(store):
     assert "ui:layout" not in r["uiSchema"]       # globex has no overlay rows
 
 
-def test_rjsf_keeps_the_nested_branch_layout():
-    overlay = FormOverlay.model_validate({"nested_layouts": {
-        "address": [
-            {"columns": 2, "fields": ["postal_code", "city"]},
-            {"columns": 2, "fields": ["state", "zip"]},
-        ],
-        "billing_address": [{"columns": 1, "fields": ["street"]}],
-    }})
+def test_rjsf_keeps_dotted_layout_rows_on_the_branches():
+    overlay = FormOverlay.model_validate({"layout": [
+        {"columns": 2, "fields": ["address.postal_code", "address.city"]},
+        {"columns": 2, "fields": ["address.state", "address.zip"]},
+        {"columns": 1, "fields": ["billing_address.street"]},
+    ]})
     out = to_rjsf(resolve(AddressBook, overlay, "n"))
     defs = out["schema"]["$defs"]
 
     # the object template reads the branch's own x-ui.layout (schema["x-ui"].layout)
     assert defs["FrAddress"]["x-ui"]["layout"] == [
-        {"columns": 2, "fields": ["postal_code", "city"]}]
-    assert defs["UsAddress"]["x-ui"]["layout"] == [
+        {"columns": 2, "fields": ["postal_code", "city"]},
+        {"columns": 1, "fields": ["country"]},
+        {"columns": 1, "fields": ["street"]},
+        {"columns": 1, "fields": ["has_cedex"]},
+        {"columns": 1, "fields": ["cedex"]},
+    ]
+    assert defs["UsAddress"]["x-ui"]["layout"][:2] == [
         {"columns": 2, "fields": ["city"]}, {"columns": 2, "fields": ["state", "zip"]}]
     billing = next(defs[ref["$ref"].rsplit("/", 1)[-1]]
                    for ref in out["schema"]["properties"]["billing_address"]["oneOf"])
-    assert billing["x-ui"]["layout"] == [{"columns": 1, "fields": ["street"]}]
+    assert billing["x-ui"]["layout"][0] == {"columns": 1, "fields": ["street"]}
     # every branch the address property dispatches to carries a layout
     assert all(defs[ref["$ref"].rsplit("/", 1)[-1]]["x-ui"]["layout"]
                for ref in out["schema"]["properties"]["address"]["oneOf"])
