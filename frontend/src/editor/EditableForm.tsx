@@ -70,6 +70,46 @@ const pointerCollision: CollisionDetection = (args) => {
   return [...fields].sort((a, b) => area(a.id) - area(b.id))
 }
 
+type SchemaNode = {
+  type?: string; enum?: unknown[]; format?: string; title?: string; $ref?: string
+  properties?: Record<string, SchemaNode>; oneOf?: SchemaNode[]; anyOf?: SchemaNode[]; allOf?: SchemaNode[]
+  $defs?: Record<string, SchemaNode>; definitions?: Record<string, SchemaNode>
+}
+
+/** Follow local $refs (guarding against cycles). */
+const deref = (node: SchemaNode | undefined, root: SchemaNode): SchemaNode | undefined => {
+  let cur = node
+  for (let i = 0; cur?.$ref && i < 20; i++) {
+    const name = cur.$ref.split("/").pop() ?? ""
+    const hit = root.$defs?.[name] ?? root.definitions?.[name]
+    if (!hit) break
+    cur = { ...hit, ...cur }
+    delete cur.$ref
+  }
+  return cur
+}
+
+/** Schema node at a dotted key, through $refs and union branches (for a ghost field's control preview). */
+const propertyNode = (root: SchemaNode, key: string): SchemaNode | undefined => {
+  let nodes = [root]
+  for (const segment of key.split(".")) {
+    const next: SchemaNode[] = []
+    for (const n of nodes) {
+      const cur = deref(n, root)
+      if (!cur) continue
+      const own = cur.properties?.[segment]
+      if (own) next.push(deref(own, root) ?? own)
+      for (const branch of [...(cur.oneOf ?? []), ...(cur.anyOf ?? []), ...(cur.allOf ?? [])]) {
+        const child = deref(branch, root)?.properties?.[segment]
+        if (child) next.push(deref(child, root) ?? child)
+      }
+    }
+    if (!next.length) return undefined
+    nodes = next
+  }
+  return nodes[0]
+}
+
 const fieldKey = (id: UniqueIdentifier) => String(id).slice(2)
 const scopeOfRow = (row: LayoutRow): string | null => (row.fields.length ? layoutScope(row.fields[0]) : null)
 
@@ -218,7 +258,7 @@ export function EditableForm({
     target.current = keyboard.current ? key : null
     setActive(key)
     setPreview(null)
-    const el = fields.current.get(key)
+    const el = fields.current.get(key) ?? document.querySelector<HTMLElement>(`[data-not-rendered="${key}"]`)
     setDragClone(el ? cloneField(el).node : null)
   }
   const move = ({ active, over, delta }: DragMoveEvent) => {
@@ -393,7 +433,7 @@ export function EditableForm({
                 <p className="text-[11px] text-muted-foreground">Not shown by the current value — still part of the layout</p>
                 {ghosts.filter((g) => g.x === undefined).map((g) => (
                   <GhostCard
-                    key={g.key} fieldKey={g.key} tag={tags[g.key]} draggable={dragEnabled}
+                    key={g.key} fieldKey={g.key} tag={tags[g.key]} node={propertyNode(schema as SchemaNode, g.key)} draggable={dragEnabled}
                     selected={selected === g.key} hot={hover === g.key} onSelect={onSelect} onHover={setHover}
                   />
                 ))}
@@ -528,8 +568,8 @@ function RowControls({ label, row, active, canUp, canDown, onCols, onMove, onRem
 
 
 /** A layout field the current value does not render: visible, selectable and draggable all the same. */
-function GhostCard({ fieldKey: key, tag, draggable, selected, hot, onSelect, onHover }: {
-  fieldKey: string; tag?: FieldTags; draggable: boolean; selected: boolean; hot: boolean
+function GhostCard({ fieldKey: key, tag, node, draggable, selected, hot, onSelect, onHover }: {
+  fieldKey: string; tag?: FieldTags; node?: SchemaNode; draggable: boolean; selected: boolean; hot: boolean
   onSelect: (key: string) => void; onHover: (key: string | null) => void
 }) {
   const drag = useDraggable({ id: `f:${key}`, disabled: !draggable })
@@ -551,6 +591,7 @@ function GhostCard({ fieldKey: key, tag, draggable, selected, hot, onSelect, onH
         </button>
       )}
       <span className="truncate font-mono text-muted-foreground">{key}</span>
+      <GhostControl node={node} />
       {tag?.hidden && <span className="rounded-full bg-muted px-2 py-0.5 font-mono text-muted-foreground">hidden</span>}
       {tag?.required && <span className="rounded-full bg-destructive/10 px-2 py-0.5 font-mono text-destructive-ink">required</span>}
       <span className="flex-1" />
@@ -562,4 +603,21 @@ function GhostCard({ fieldKey: key, tag, draggable, selected, hot, onSelect, onH
       >Edit</button>
     </div>
   )
+}
+
+
+/** A real (disabled) control matching the field's schema, so a ghost looks like the field it stands for. */
+function GhostControl({ node }: { node?: SchemaNode }) {
+  const cls = "h-5 min-w-16 max-w-32 rounded border border-border bg-background px-1 text-[10px] text-muted-foreground disabled:opacity-100"
+  const choices = Array.isArray(node?.enum) ? node.enum : undefined
+  if (node?.type === "boolean") return <input type="checkbox" disabled aria-hidden className="size-3 accent-primary" />
+  if (choices) {
+    return (
+      <select disabled aria-hidden className={cls}>
+        <option>{String(choices[0] ?? "")}</option>
+      </select>
+    )
+  }
+  const type = node?.type === "integer" || node?.type === "number" ? "number" : node?.format === "date" ? "date" : "text"
+  return <input type={type} disabled aria-hidden placeholder={node?.title ?? ""} className={cls} />
 }
