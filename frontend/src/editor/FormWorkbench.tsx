@@ -140,8 +140,8 @@ export function FormWorkbench({ form, client, renderer: initial = "tanstack", lo
   const activeTab = tabs.some((t) => t.id === tab) ? tab : "overlay"
 
   return (
-    <div className="mx-auto grid w-full max-w-6xl gap-6 p-6 lg:grid-cols-[minmax(0,1fr)_360px]" data-testid="form-workbench">
-      <section className="min-w-0 space-y-4">
+    <div className="flex w-full flex-col lg:flex-row" data-testid="form-workbench">
+      <section className="mx-auto min-w-0 w-full max-w-4xl flex-1 space-y-4 p-6">
         {(title || subtitle) && (
           <header>
             {title && <h1 className="text-xl font-semibold tracking-tight">{title}</h1>}
@@ -165,7 +165,7 @@ export function FormWorkbench({ form, client, renderer: initial = "tanstack", lo
         </div>
 
         {edit && (
-          <div className="space-y-2 rounded-lg border border-dashed p-3">
+          <div className="space-y-2">
             <p className="text-sm text-muted-foreground">Click a field (or its Edit pill) to edit how <b>{client}</b> sees it. Drag tiles between cells and rows to change the layout.</p>
             <LayoutEditor
               rows={pendingRows ?? cleanLayout(overlay.layout ?? layoutFromUischema(spec.uischema), Object.keys(props))}
@@ -186,7 +186,7 @@ export function FormWorkbench({ form, client, renderer: initial = "tanstack", lo
           </EditableForm>
         </div>
       </section>
-      <aside className="min-w-0 lg:sticky lg:top-6 lg:self-start">
+      <aside className="min-w-0 lg:sticky lg:top-0 lg:h-[calc(100svh-3rem)] lg:w-[24rem] lg:shrink-0">
         <DockPanel tabs={tabs} value={activeTab} onValueChange={setTab} />
       </aside>
     </div>

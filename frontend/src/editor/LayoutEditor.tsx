@@ -64,7 +64,7 @@ function Tile({ id, span, columns, badges, selected, onSelect, onSpan }: {
     <div
       ref={(n) => { drag.setNodeRef(n); drop.setNodeRef(n) }} style={style} data-field={id} data-selected={selected || undefined}
       className={cn(
-        "flex min-w-0 flex-col gap-1 rounded-md border bg-card px-2 py-1.5 text-sm",
+        "flex min-w-0 flex-col gap-1 rounded-md border border-input bg-background px-2 py-1.5 text-sm",
         selected && "border-primary ring-1 ring-primary",
         drag.isDragging && "border-dashed opacity-40",
         drop.isOver && !drag.isDragging && overRing,
@@ -213,7 +213,7 @@ function RowBlock({ index, row, count, rows, onChange, children }: {
 }) {
   const head = useCell(`r:${index}`, {})
   return (
-    <section aria-label={`Row ${index + 1}`} data-row={index} className="space-y-1.5 rounded-lg bg-muted/50 p-2">
+    <section aria-label={`Row ${index + 1}`} data-row={index} className="space-y-1.5 border-b py-2 last:border-b-0">
       <div ref={head.setNodeRef} className={cn("flex flex-wrap items-center gap-2 rounded text-xs text-muted-foreground", head.isOver && overRing)}>
         <b className="font-medium text-foreground">Row {index + 1}</b>
         <div role="group" aria-label={`Columns in row ${index + 1}`} className="flex gap-0.5">

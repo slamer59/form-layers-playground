@@ -1,29 +1,57 @@
-import type { ReactNode } from "react"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { ChevronDown } from "lucide-react"
+import { useEffect, useState, type ReactNode } from "react"
+import { Sidebar, SidebarContent, SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarHeader } from "@/components/ui/sidebar"
+import { cn } from "@/lib/utils"
 
 export type DockTab = { id: string; label: string; content: ReactNode }
 
-/** The right-hand column: one place for the inspector, the saved overlay, the value and the spec. */
-export function DockPanel({ tabs, defaultTab, value, onValueChange }: {
-  tabs: DockTab[]; defaultTab?: string
-  /** Controlled tab id (e.g. to jump to the inspector when a field is picked). Omit for uncontrolled. */
-  value?: string; onValueChange?: (id: string) => void
+// Sections open at first load; the rest are one click away.
+const OPEN_BY_DEFAULT = new Set(["inspector", "overlay", "value"])
+
+/**
+ * The right-hand column. It is the same shadcn Sidebar as the left menu (same tint, border and group
+ * labels), one group per section: inspector, saved overlay, value, UI schema, JSON Schema.
+ * `value` names a section to open and scroll to (e.g. the inspector when a field is picked).
+ */
+export function DockPanel({ tabs, value }: {
+  tabs: DockTab[]
+  value?: string; onValueChange?: (id: string) => void; defaultTab?: string
 }) {
-  const state = value !== undefined ? { value, onValueChange: (v: unknown) => onValueChange?.(String(v)) } : { defaultValue: defaultTab ?? tabs[0]?.id }
+  const [open, setOpen] = useState<Record<string, boolean>>({})
+  const isOpen = (id: string) => open[id] ?? OPEN_BY_DEFAULT.has(id)
+  useEffect(() => {
+    if (!value) return
+    setOpen((o) => ({ ...o, [value]: true }))
+    document.getElementById(`dock-${value}`)?.scrollIntoView?.({ block: "nearest" })
+  }, [value])
+
   return (
-    <Tabs {...state} className="min-w-0">
-      <TabsList className="w-full">
-        {tabs.map((t) => <TabsTrigger key={t.id} value={t.id}>{t.label}</TabsTrigger>)}
-      </TabsList>
-      {tabs.map((t) => (
-        <TabsContent key={t.id} value={t.id} className="mt-3 min-w-0">{t.content}</TabsContent>
-      ))}
-    </Tabs>
+    <Sidebar side="right" collapsible="none" className="h-full w-full border-l lg:w-[24rem]" aria-label="Details">
+      <SidebarHeader className="px-4 py-3">
+        <div className="text-sm font-semibold">Details</div>
+        <div className="text-xs text-muted-foreground">Inspector, overlay, value and specs</div>
+      </SidebarHeader>
+      <SidebarContent>
+        {tabs.map((t) => (
+          <SidebarGroup key={t.id} id={`dock-${t.id}`}>
+            <SidebarGroupLabel
+              render={<button type="button" aria-expanded={isOpen(t.id)} onClick={() => setOpen((o) => ({ ...o, [t.id]: !isOpen(t.id) }))} />}
+              className="w-full justify-between hover:bg-sidebar-accent"
+            >
+              {t.label}
+              <ChevronDown className={cn("transition-transform", !isOpen(t.id) && "-rotate-90")} aria-hidden />
+            </SidebarGroupLabel>
+            {isOpen(t.id) && <SidebarGroupContent className="min-w-0 px-2 pb-2">{t.content}</SidebarGroupContent>}
+          </SidebarGroup>
+        ))}
+      </SidebarContent>
+    </Sidebar>
   )
 }
 
+/** One flat layer inside the sidebar: a white well, no extra border. */
 export function CodeBlock({ children, label }: { children: string; label: string }) {
   return (
-    <pre aria-label={label} className="max-h-[70vh] overflow-auto rounded-lg border bg-muted/50 p-3 font-mono text-xs">{children}</pre>
+    <pre aria-label={label} className="max-h-80 overflow-auto rounded-md bg-background p-3 font-mono text-xs">{children}</pre>
   )
 }
