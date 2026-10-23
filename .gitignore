@@ -1,8 +1,5 @@
-.vscode/*
-!.vscode/extensions.json
-node_modules/
-backend/app/frontend/
-/test-results/
-/playwright-report/
-/blob-report/
-/playwright/.cache/
+node_modules
+dist
+.venv
+__pycache__
+*.pyc
