@@ -36,7 +36,7 @@ for (const [name, Comp] of Object.entries(RENDERERS)) {
       expect(onSelect).toHaveBeenCalledTimes(3)
 
       // overlay: every located field gets a dashed box; selected is flagged
-      vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(rect)
+      vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(() => rect({}))
       rerender(
         <EditableForm schema={spec.schema} uischema={spec.uischema} enabled selected="email" onSelect={onSelect} tags={{ allergies: { dependsOn: "only if has_allergies = true" } }}>
           <Comp schema={spec.schema as never} uischema={spec.uischema as never} value={{}} onChange={() => {}} errors={[]} />

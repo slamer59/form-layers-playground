@@ -1,0 +1,194 @@
+// One place that shows a form AND lets you edit it: spec/overlay loading, the three renderers, Edit mode
+// (2D layout editor + Edit pills on every rendered field), and the docked right column with
+// Inspector | Overlay | Value | UI schema | JSON Schema. Used by /f/$form/$client and the show-case pages.
+import { useCallback, useEffect, useMemo, useState } from "react"
+import { Button } from "@/components/ui/button"
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { CodeBlock, DockPanel } from "@/layout/DockPanel"
+import {
+  getCodeSchema, getOverlay, getSpec, saveOverlay, validate,
+  type FormError, type FormOverlay, type JsonSchemaObject, type Spec,
+} from "@/lib/api"
+import { JsonFormsRenderer } from "@/renderers/jsonforms"
+import { RjsfRenderer } from "@/renderers/rjsf"
+import { TanstackFormRenderer } from "@/renderers/tanstack"
+import { EditableForm, type FieldTags } from "./EditableForm"
+import { InspectorBody, type Dependency } from "./InspectorBody"
+import { LayoutEditor } from "./LayoutEditor"
+import { cleanLayout, fitSpans, layoutFromUischema, type LayoutRow } from "./layout"
+import { type FieldOverlay, type JsonProp } from "./overlay"
+import { overlayToYaml } from "./overlayYaml"
+
+export type Renderer = "tanstack" | "rjsf" | "jsonforms"
+type Values = Record<string, unknown>
+const isSingleEq = (r: NonNullable<FormOverlay["rules"]>[number]) => r.when.length === 1 && r.when[0].op === "eq"
+const refusal = (e: unknown) => (e as { body?: { detail?: string[] } }).body?.detail ?? [(e as Error).message]
+
+export type FormWorkbenchProps = {
+  form: string
+  client: string
+  /** Initial renderer (default tanstack). */
+  renderer?: Renderer
+  /** Hide the renderer switcher and always use `renderer`. */
+  lockRenderer?: boolean
+  /** Show a "Reset to defaults" button that saves an empty overlay. */
+  resettable?: boolean
+  title?: string
+  subtitle?: string
+}
+
+export function FormWorkbench({ form, client, renderer: initial = "tanstack", lockRenderer, resettable, title, subtitle }: FormWorkbenchProps) {
+  const [picked, setRenderer] = useState<Renderer>(initial)
+  const renderer = lockRenderer ? initial : picked
+  const [spec, setSpec] = useState<Spec | null>(null)
+  const [code, setCode] = useState<JsonSchemaObject | null>(null)
+  const [overlay, setOverlay] = useState<FormOverlay>({})
+  const [value, setValue] = useState<Values>({})
+  const [epoch, setEpoch] = useState(0)
+  const [errors, setErrors] = useState<FormError[]>([])
+  const [saveError, setSaveError] = useState<string[]>([])
+  const [loadError, setLoadError] = useState<string | null>(null)
+  const [edit, setEdit] = useState(false)
+  const [sel, setSel] = useState<string | null>(null)
+  const [tab, setTab] = useState("overlay")
+  const select = useCallback((k: string | null) => { setSel(k); if (k) setTab("inspector") }, [])
+
+  const reload = useCallback(async () => {
+    try {
+      const [s, o, c] = await Promise.all([getSpec(form, client), getOverlay(client, form), getCodeSchema(form)])
+      setSpec(s); setOverlay(o); setCode(c); setLoadError(null)
+    } catch (e) { setLoadError((e as Error).message) }
+  }, [form, client])
+  useEffect(() => { setSpec(null); setValue({}); setErrors([]); setSel(null); void reload() }, [reload])
+
+  const persist = async (next: FormOverlay) => {
+    try { await saveOverlay(client, form, next); setSaveError([]); await reload() }
+    catch (e) { setSaveError(refusal(e)) }
+  }
+  // Optimistic layout: shown immediately, dropped on success (reload brings the saved one) or on refusal (rollback).
+  const [pendingRows, setPendingRows] = useState<LayoutRow[] | null>(null)
+  const relayout = async (rows: LayoutRow[]) => {
+    setPendingRows(rows)
+    try { await saveOverlay(client, form, { ...overlay, layout: rows, fields: fitSpans(rows, overlay.fields) }); setSaveError([]); await reload() }
+    catch (e) { setSaveError(refusal(e)) }
+    finally { setPendingRows(null) }
+  }
+  const setField = (key: string, next: FieldOverlay) => {
+    const fields = { ...(overlay.fields ?? {}) }
+    if (Object.keys(next).length) fields[key] = next; else delete fields[key]
+    void persist({ ...overlay, fields })
+  }
+  const setSpan = (key: string, span: number) => {
+    const { span: _old, ...rest } = overlay.fields?.[key] ?? {}
+    setField(key, span > 1 ? { ...rest, span } : rest)
+  }
+  const dependency: Dependency | null = useMemo(() => {
+    const r = sel ? overlay.rules?.find((x) => x.show.includes(sel) && isSingleEq(x)) : undefined
+    return r ? { when: r.when[0].field, eq: Boolean(r.when[0].value), require: r.require.includes(sel!) } : null
+  }, [overlay, sel])
+  const setDependency = (next: Dependency | null) => {
+    if (!sel) return
+    const rules = (overlay.rules ?? []).filter((x) => !(x.show.includes(sel) && isSingleEq(x)))
+    if (next) rules.push({ when: [{ field: next.when, op: "eq", value: next.eq }], show: [sel], require: next.require ? [sel] : [] })
+    void persist({ ...overlay, rules })
+  }
+
+  const tags = useMemo(() => {
+    const t: Record<string, FieldTags> = {}
+    for (const [k, o] of Object.entries(overlay.fields ?? {})) if (o.hidden) t[k] = { hidden: true }
+    for (const r of overlay.rules ?? []) {
+      if (!isSingleEq(r)) continue
+      for (const k of r.show) t[k] = { ...t[k], dependsOn: `only if ${r.when[0].field} = ${String(r.when[0].value)}${r.require.includes(k) ? ", required" : ""}` }
+    }
+    return t
+  }, [overlay])
+
+  if (loadError) return <p role="alert" className="p-6 text-destructive">Could not load {form}/{client}: {loadError}</p>
+  if (!spec || !code) return <p className="p-6 text-muted-foreground">Loading…</p>
+
+  const props = spec.schema.properties
+  const controllers = Object.entries(props).filter(([k, p]) => p.type === "boolean" && k !== sel).map(([key, p]) => ({ key, label: p.title ?? key }))
+  const common = { schema: spec.schema, uischema: spec.uischema, value, onChange: setValue, errors }
+  const hiddenFields = Object.entries(overlay.fields ?? {}).filter(([k, o]) => o.hidden && code.properties[k])
+    .map(([key]) => ({ key, label: (code.properties[key].title as string | undefined) ?? key }))
+  const run = async () => setErrors((await validate(form, client, value)).errors)
+  const reset = async () => { setValue({}); setErrors([]); setEpoch((n) => n + 1); setSel(null); await persist({}) }
+
+  const inspector = sel && code.properties[sel] ? (
+    <div className="space-y-3">
+      <div>
+        <p className="font-mono text-sm font-medium">{sel}</p>
+        <p className="text-xs text-muted-foreground">editing layer <b>{client}</b></p>
+      </div>
+      <InspectorBody
+        key={`${client}/${form}/${sel}`}
+        fieldKey={sel} prop={code.properties[sel] as unknown as JsonProp} requiredInCode={(code.required ?? []).includes(sel)}
+        overlay={(overlay.fields?.[sel]) || {}} layerName={client}
+        onChange={(next) => setField(sel, next)} onReset={() => { setField(sel, {}); setDependency(null) }}
+        controllers={controllers} dependency={dependency} onDependencyChange={setDependency}
+      />
+    </div>
+  ) : <p className="text-sm text-muted-foreground">Select a field in the form (click it, or its Edit pill). Esc deselects.</p>
+
+  const tabs = [
+    ...(edit ? [{ id: "inspector", label: "Inspector", content: inspector }] : []),
+    { id: "overlay", label: "Overlay", content: <CodeBlock label={`Saved overlay for ${client}`}>{overlayToYaml(overlay as Record<string, unknown>)}</CodeBlock> },
+    { id: "value", label: "Value", content: <CodeBlock label="Current value">{JSON.stringify(value, null, 2)}</CodeBlock> },
+    { id: "uischema", label: "UI schema", content: <CodeBlock label="UI schema">{JSON.stringify(spec.uischema, null, 2)}</CodeBlock> },
+    { id: "schema", label: "JSON Schema", content: <CodeBlock label="JSON Schema">{JSON.stringify(spec.schema, null, 2)}</CodeBlock> },
+  ]
+  const activeTab = tabs.some((t) => t.id === tab) ? tab : "overlay"
+
+  return (
+    <div className="mx-auto grid w-full max-w-6xl gap-6 p-6 lg:grid-cols-[minmax(0,1fr)_360px]" data-testid="form-workbench">
+      <section className="min-w-0 space-y-4">
+        {(title || subtitle) && (
+          <header>
+            {title && <h1 className="text-xl font-semibold tracking-tight">{title}</h1>}
+            {subtitle && <p className="text-sm text-muted-foreground">{subtitle}</p>}
+          </header>
+        )}
+        <div className="flex flex-wrap items-center gap-3">
+          {!lockRenderer && (
+            <Tabs value={renderer} onValueChange={(v) => setRenderer(v as Renderer)}>
+              <TabsList>
+                <TabsTrigger value="tanstack">TanStack Form</TabsTrigger>
+                <TabsTrigger value="rjsf">RJSF</TabsTrigger>
+                <TabsTrigger value="jsonforms">JSON Forms</TabsTrigger>
+              </TabsList>
+            </Tabs>
+          )}
+          <Button variant={edit ? "default" : "outline"} onClick={() => { setEdit(!edit); setSel(null) }} aria-pressed={edit}>Edit mode</Button>
+          <Button variant="outline" onClick={run}>Validate on server</Button>
+          {resettable && <Button variant="outline" onClick={() => void reset()}>Reset to defaults</Button>}
+          <span className="ml-auto font-mono text-sm text-muted-foreground">{client} · overlay v{spec.version}</span>
+        </div>
+
+        {edit && (
+          <div className="space-y-2 rounded-lg border border-dashed p-3">
+            <p className="text-sm text-muted-foreground">Click a field (or its Edit pill) to edit how <b>{client}</b> sees it. Drag tiles between cells and rows to change the layout.</p>
+            <LayoutEditor
+              rows={pendingRows ?? cleanLayout(overlay.layout ?? layoutFromUischema(spec.uischema), Object.keys(props))}
+              fields={overlay.fields} rules={overlay.rules} required={spec.schema.required}
+              selected={sel} onSelect={select} onChange={(r) => void relayout(r)} onSpan={setSpan}
+            />
+          </div>
+        )}
+        {saveError.length > 0 && <p role="alert" className="text-sm text-destructive">Server refused: {saveError.join("; ")}</p>}
+
+        <div className="rounded-lg border bg-card p-4" onClick={(e) => { if (edit && e.target === e.currentTarget) setSel(null) }}>
+          <EditableForm schema={spec.schema} uischema={spec.uischema} enabled={edit} selected={sel} onSelect={select} tags={tags} hiddenFields={hiddenFields}>
+            <div key={epoch}>
+              {renderer === "tanstack" && <TanstackFormRenderer {...common} />}
+              {renderer === "rjsf" && <RjsfRenderer {...common} rjsf={spec.rjsf} />}
+              {renderer === "jsonforms" && <JsonFormsRenderer {...common} />}
+            </div>
+          </EditableForm>
+        </div>
+      </section>
+      <aside className="min-w-0 lg:sticky lg:top-6 lg:self-start">
+        <DockPanel tabs={tabs} value={activeTab} onValueChange={setTab} />
+      </aside>
+    </div>
+  )
+}
