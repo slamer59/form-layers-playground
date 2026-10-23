@@ -39,8 +39,12 @@ describe('JsonFormsRenderer registration', () => {
     expect(screen.queryByText(/Which ones/)).toBeNull()
     const box = () => screen.getByRole('checkbox', { name: /I have allergies/ })
     await user.click(box())
+    // the controlled checkbox must reflect the first click before the second lands,
+    // otherwise both clicks emit the same next state and the SHOW rule never flips
+    await waitFor(() => expect(box().getAttribute('aria-checked')).toBe('true'))
     await waitFor(() => expect(screen.getByText(/Which ones/)).toBeTruthy())
     await user.click(box())
+    await waitFor(() => expect(box().getAttribute('aria-checked')).toBe('false'))
     await waitFor(() => expect(screen.queryByText(/Which ones/)).toBeNull())
   })
 
