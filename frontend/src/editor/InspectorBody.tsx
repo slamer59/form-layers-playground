@@ -63,7 +63,7 @@ export function InspectorBody({
   return (
     <FieldGroup className={className}>
       {errors.length > 0 && (
-        <div role="alert" className="rounded-md bg-destructive/10 p-2 text-sm text-destructive">
+        <div role="alert" className="rounded-md bg-destructive/10 p-2 text-sm text-destructive-ink">
           <b className="block">Not saved. The code does not allow this:</b>
           {errors.map((e) => <div key={e}>{e}</div>)}
         </div>

@@ -25,6 +25,8 @@
   --accent-foreground: #290B4D;
   --destructive: #D01D1C;
   --destructive-foreground: #FFFFFF;
+  /* Error text on the 10% destructive tint (badges, alerts): #D01D1C is only 4.2:1 there, this is 6.3:1. */
+  --destructive-ink: #A31515;
   --border: #CFCFCF;
   --input: #A2A2A2;
   --ring: #AA68FF;
@@ -64,6 +66,7 @@
   --accent-foreground: oklch(0.9243 0.1151 95.7459);
   --destructive: oklch(0.6368 0.2078 25.3313);
   --destructive-foreground: oklch(1.0000 0 0);
+  --destructive-ink: oklch(0.8 0.12 25);
   --border: oklch(0.3715 0 0);
   --input: oklch(0.3715 0 0);
   --ring: oklch(0.7686 0.1647 70.0804);
@@ -102,6 +105,7 @@
     --color-input: var(--input);
     --color-border: var(--border);
     --color-destructive: var(--destructive);
+    --color-destructive-ink: var(--destructive-ink);
     --color-accent-foreground: var(--accent-foreground);
     --color-accent: var(--accent);
     --color-muted-foreground: var(--muted-foreground);
@@ -158,3 +162,11 @@
 h1, h2 { letter-spacing: -0.02em; }
 /* The slider track must read on white cards. */
 [data-slot="slider-track"] { background-color: #D9D9D9; }
+
+/* Respect "reduce motion": no sliding sidebars, fades, pulses or smooth scrolling (covers tw-animate-css too). */
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after {
+    animation-duration: 0.01ms !important; animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important; transition-delay: 0s !important; scroll-behavior: auto !important;
+  }
+}

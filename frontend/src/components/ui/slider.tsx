@@ -1,4 +1,5 @@
 import { Slider as SliderPrimitive } from "@base-ui/react/slider"
+import { useEffect, useState } from "react"
 import { cn } from "cn"
 
 function Slider({
@@ -7,8 +8,18 @@ function Slider({
   value,
   min = 0,
   max = 100,
+  id,
+  "aria-label": ariaLabel,
   ...props
 }: SliderPrimitive.Root.Props) {
+  // The hidden range <input> of each thumb is what assistive tech sees. Callers label the slider the usual way
+  // (<label for=id>, which cannot reach that input), so read that label's text and use it as the thumb's name.
+  const [fromLabel, setFromLabel] = useState("")
+  useEffect(() => {
+    const el = id ? document.querySelector(`label[for="${CSS.escape(id)}"]`) : null
+    setFromLabel(el?.textContent?.replace(/\s*\*\s*$/, "").trim() ?? "")
+  }, [id])
+  const name = ariaLabel || fromLabel || undefined
   const _values = Array.isArray(value)
     ? value
     : Array.isArray(defaultValue)
@@ -19,6 +30,7 @@ function Slider({
     <SliderPrimitive.Root
       className={cn("data-horizontal:w-full data-vertical:h-full", className)}
       data-slot="slider"
+      id={id}
       defaultValue={defaultValue}
       value={value}
       min={min}
@@ -40,6 +52,7 @@ function Slider({
           <SliderPrimitive.Thumb
             data-slot="slider-thumb"
             key={index}
+            getAriaLabel={name ? () => name : undefined}
             className="relative block size-3 shrink-0 rounded-full border border-ring bg-white ring-ring/50 transition-[color,box-shadow] select-none after:absolute after:-inset-2 hover:ring-3 focus-visible:ring-3 focus-visible:outline-hidden active:ring-3 disabled:pointer-events-none disabled:opacity-50"
           />
         ))}

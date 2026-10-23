@@ -196,9 +196,9 @@ export function FormWorkbench({ form, client, renderer: initial = "tanstack", lo
           </EditableForm>
         </div>
       </section>
-      <aside className="min-w-0">
+      <div className="min-w-0">
         <DockPanel tabs={tabs} value={activeTab} onValueChange={setTab} />
-      </aside>
+      </div>
     </div>
   )
 }

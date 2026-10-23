@@ -24,11 +24,9 @@ const renderers = {
 describe("axe: no violations in the rendered forms", () => {
   for (const [rname, make] of Object.entries(renderers)) {
     for (const [fname, fixture] of Object.entries(fixtures)) {
-      // Known third-party defects in @rjsf/shadcn (slider thumb without a name, cmdk aria-controls): flips to a
-      // failure when upstream fixes them, so this stays honest instead of silently skipped.
-      const known = rname === "rjsf" && fname === "showcase"
-      const run = known ? it.fails : it
-      run(`${rname} · ${fname}`, async () => {
+      // @rjsf/shadcn defects (unnamed slider thumb, dangling cmdk aria-controls, h5 title) are repaired by
+      // RjsfRenderer via src/lib/rjsfA11y.ts, so every renderer is expected to be clean.
+      it(`${rname} · ${fname}`, async () => {
         const { container } = render(make(fixture as typeof acme))
         // colour-contrast and region need layout and a full page: they are covered by scripts/a11y.mjs
         const results = await axe(container, { rules: { "color-contrast": { enabled: false }, region: { enabled: false } } })

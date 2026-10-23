@@ -40,7 +40,7 @@ export function badgesFor(key: string, o: Pick<LayoutEditorProps, "fields" | "ru
 
 const tone: Record<string, string> = {
   hidden: "bg-muted text-muted-foreground",
-  required: "bg-destructive/10 text-destructive",
+  required: "bg-destructive/10 text-destructive-ink",
   overridden: "bg-primary/10 text-primary",
 }
 const BadgeList = ({ badges }: { badges: Badge[] }) => (
@@ -68,7 +68,8 @@ function Tile({ id, span, columns, badges, selected, onSelect, onSpan }: {
         selected && "border-primary ring-1 ring-primary",
         drag.isDragging && "border-dashed opacity-40",
         drop.isOver && !drag.isDragging && overRing,
-        badges.includes("hidden") && "opacity-60",
+        // hidden is shown by the badge + strike-through on a grey tile, not by fading (opacity breaks text contrast)
+        badges.includes("hidden") && "bg-muted",
       )}
     >
       <div className="flex items-center gap-2">

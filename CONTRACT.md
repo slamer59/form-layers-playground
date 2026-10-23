@@ -24,3 +24,7 @@ Discriminated unions: the model hints `x-ui.layout` per branch (overlays only re
 ## Catalogue endpoints (the Python side publishes the choices)
 GET /api/types                  every type: default_widget, widgets, overlay properties, status editable|limited
 GET /api/forms/{form}/fields    same per field of one form, with code limits, choices, required in code
+
+## Accessibility
+
+`cd frontend && bun run a11y` (or `bun run a11y` at the root) scans every page in Chromium with axe-core (colour contrast included), plain, in edit mode, and in edit mode with a field selected. It needs the dev servers up (`bun run dev`); `BASE_URL` overrides `http://localhost:5173`; `--json` prints a machine-readable summary on stdout. Exit code 1 on any serious/critical violation. It is not part of `bun run test` because it needs running servers. `bunx vitest run src/a11y` checks each renderer with vitest-axe (no servers needed).

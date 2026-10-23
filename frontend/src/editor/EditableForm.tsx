@@ -108,8 +108,8 @@ export function EditableForm({ schema, uischema, children, enabled, selected, on
                   <div className="absolute -top-2.5 right-2 flex gap-1 text-[11px] leading-none">
                     {t?.hidden && <span className="rounded-full bg-muted px-2 py-0.5 font-mono text-muted-foreground">hidden</span>}
                     {t?.dependsOn && <span className="rounded-full bg-amber-100 px-2 py-0.5 font-mono text-amber-800 dark:bg-amber-950 dark:text-amber-300">{t.dependsOn}</span>}
-                    <button type="button" tabIndex={sel || hot ? 0 : -1} aria-label={`Edit ${b.key}`} onClick={() => onSelect(b.key)}
-                      className={cn("pointer-events-auto rounded-full bg-primary px-2 py-0.5 font-mono text-primary-foreground", sel || hot ? "inline-block" : "hidden")}>
+                    <button type="button"  aria-label={`Edit ${b.key}`} onClick={() => onSelect(b.key)}
+                      className={cn("pointer-events-auto rounded-full bg-primary px-2 py-0.5 font-mono text-primary-foreground", sel || hot ? "inline-block" : "sr-only focus-visible:not-sr-only focus-visible:inline-block")}>
                       Edit
                     </button>
                   </div>

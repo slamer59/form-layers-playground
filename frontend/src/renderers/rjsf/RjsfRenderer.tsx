@@ -1,7 +1,8 @@
 import Form from '@rjsf/shadcn'
 import type { ErrorSchema, RJSFSchema, UiSchema } from '@rjsf/utils'
 import validator from '@rjsf/validator-ajv8'
-import { useMemo } from 'react'
+import { useMemo, useRef } from 'react'
+import { useRjsfA11yRepairs } from '@/lib/rjsfA11y'
 import { RowObjectFieldTemplate } from './RowObjectFieldTemplate'
 import { deriveRjsf, type RjsfSpec } from './deriveRjsf'
 
@@ -36,7 +37,11 @@ export function RjsfRenderer({ schema, uischema, rjsf, value, onChange, errors =
     [rjsf, schema, uischema],
   )
   const extraErrors = useMemo(() => toExtraErrors(errors), [errors])
+  // @rjsf/shadcn a11y defects (unnamed slider, dangling aria-controls, h5 title) are repaired at wrapper level
+  const box = useRef<HTMLDivElement>(null)
+  useRjsfA11yRepairs(box)
   return (
+    <div ref={box}>
     <Form
       schema={spec.schema as RJSFSchema}
       uiSchema={spec.uiSchema as UiSchema}
@@ -51,5 +56,6 @@ export function RjsfRenderer({ schema, uischema, rjsf, value, onChange, errors =
     >
       {onSubmit ? undefined : <></>}
     </Form>
+    </div>
   )
 }
