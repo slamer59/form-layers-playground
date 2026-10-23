@@ -100,6 +100,7 @@ export function EditableForm({ schema, uischema, children, enabled, selected, on
           <div aria-hidden={false} className="pointer-events-none absolute inset-0" data-testid="edit-overlay">
             {boxes.map((b) => {
               const sel = b.key === selected, hot = b.key === hover, t = tags[b.key]
+              // Nested keys (dotted) get the same box + pill; layout is top-level only, so boxes are never draggable.
               return (
                 <div key={b.key} data-field-box={b.key} data-selected={sel || undefined}
                   className={cn("absolute rounded-md border border-dashed border-border/70 transition-colors",

@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from "vitest"
 import { JsonFormsRenderer } from "@/renderers/jsonforms"
 import { RjsfRenderer } from "@/renderers/rjsf"
 import { TanstackFormRenderer } from "@/renderers/tanstack"
+import address from "../../../fixtures/address.acme.json"
 import { buildIndex, keyFromId, keyOfNode, keyOfTarget, locateFields } from "./mapField"
 
 type Spec = { schema: { properties: Record<string, unknown> }; uischema: unknown }
@@ -42,6 +43,104 @@ describe("buildIndex", () => {
     expect(keyOfNode(l, idx)).toBe("name")
   })
 })
+
+describe("nested fields (address fixture)", () => {
+  const idx = buildIndex(address.schema, address.uischema)
+
+  it("indexes options.detail Controls as dotted keys, deduplicated", () => {
+    expect(idx.top).toEqual(["name", "address", "ship_to_other", "billing_address"])
+    expect(idx.keys).toContain("address.cedex")
+    expect(idx.keys).toContain("address.unit")
+    expect(idx.keys).toContain("address.building_name")
+    expect(idx.keys).toContain("billing_address.cedex")
+    expect(idx.keys).toContain("billing_address.unit")
+    expect(new Set(idx.keys).size).toBe(idx.keys.length)
+    expect(idx.keys.filter((k) => k === "address.cedex")).toHaveLength(1)
+  })
+
+  it("labels nested keys from Controls and branch schema titles, scoping shared ones", () => {
+    expect(idx.labels.get("cedex code")).toBe("address.cedex")
+    expect(idx.labels.get("apartment or unit")).toBe("address.unit")
+    expect(idx.labels.get("unit")).toBeUndefined()
+    expect(idx.labelKeys.get("unit")?.sort()).toEqual(["address.unit", "billing_address.unit"])
+    expect(idx.labelKeys.get("building name")?.sort()).toEqual(["address.building_name", "billing_address.building_name"])
+  })
+
+  it("maps fully-qualified JSON Forms ids and nested RJSF ids, boundary-aware", () => {
+    const keys = ["address", "address.cedex", "address.unit", "billing_address", "billing_address.unit"]
+    expect(keyFromId("#/properties/address/properties/cedex", keys)).toBe("address.cedex")
+    expect(keyFromId("#/properties/address/properties/cedex-label", keys)).toBe("address.cedex")
+    expect(keyFromId("#/properties/billing_address/properties/unit", keys)).toBe("billing_address.unit")
+    expect(keyFromId("root_address_cedex", keys)).toBe("address.cedex")
+    expect(keyFromId("root_address_cedex__error", keys)).toBe("address.cedex")
+    expect(keyFromId("root_billing_address_unit", keys)).toBe("billing_address.unit")
+    expect(keyFromId("root_address_country", keys)).toBe("address")
+  })
+})
+
+const ADDRESS_VALUES: Record<string, Record<string, unknown>> = {
+  fr: {
+    address: { country: "FR", has_cedex: true, cedex: "75001" },
+    ship_to_other: true,
+    billing_address: { country: "US", apartment: true, unit: "Apt 4B" },
+  },
+  us: { address: { country: "US", apartment: true, unit: "Apt 4B" }, ship_to_other: false },
+  jp: { address: { country: "JP", building: true, building_name: "Hikari Heights" }, ship_to_other: false },
+  hidden: { address: { country: "FR", has_cedex: false }, ship_to_other: false },
+}
+
+const ADDRESS_RENDERERS = { tanstack: TanstackFormRenderer, rjsf: RjsfRenderer, jsonforms: JsonFormsRenderer } as const
+
+function renderedAddress(Comp: (typeof ADDRESS_RENDERERS)[keyof typeof ADDRESS_RENDERERS], value: Record<string, unknown>) {
+  return render(
+    <Comp schema={address.schema as never} uischema={address.uischema as never} rjsf={address.rjsf as never} value={value} onChange={() => {}} errors={[]} />,
+  )
+}
+
+/** The focusable control inside a located wrapper (its id/name differs per renderer). */
+const controlIn = (fields: Map<string, HTMLElement>, key: string) =>
+  fields.get(key)?.querySelector<HTMLElement>("input:not([type=hidden]), button, [role=checkbox]") ?? null
+
+for (const [rname, Comp] of Object.entries(ADDRESS_RENDERERS)) {
+  describe(`${rname} nested DOM mapping (address fixture)`, () => {
+    it("locates the selected FR branch CEDEX and the billing US branch unit", async () => {
+      const { container } = renderedAddress(Comp, ADDRESS_VALUES.fr)
+      await waitFor(() => expect(container.querySelector("label")).toBeTruthy())
+      const fields = locateFields(container, buildIndex(address.schema, address.uischema))
+      expect(fields.has("address.cedex")).toBe(true)
+      expect(fields.has("billing_address.unit")).toBe(true)
+      expect(fields.has("address.unit")).toBe(false)
+      expect(fields.has("billing_address.cedex")).toBe(false)
+      // a nested wrapper is inside its top-level field, and a click on the control maps to the nested key
+      expect(fields.get("address")!.contains(fields.get("address.cedex")!)).toBe(true)
+      expect(keyOfTarget(controlIn(fields, "address.cedex")!, fields)).toBe("address.cedex")
+      expect(keyOfTarget(controlIn(fields, "billing_address.unit")!, fields)).toBe("billing_address.unit")
+    })
+
+    it("locates the US unit and JP building_name of a delivery address", async () => {
+      const us = renderedAddress(Comp, ADDRESS_VALUES.us)
+      await waitFor(() => expect(us.container.querySelector("label")).toBeTruthy())
+      const usFields = locateFields(us.container, buildIndex(address.schema, address.uischema))
+      expect(usFields.has("address.unit")).toBe(true)
+      expect(keyOfTarget(controlIn(usFields, "address.unit")!, usFields)).toBe("address.unit")
+      cleanup()
+
+      const jp = renderedAddress(Comp, ADDRESS_VALUES.jp)
+      await waitFor(() => expect(jp.container.querySelector("label")).toBeTruthy())
+      const jpFields = locateFields(jp.container, buildIndex(address.schema, address.uischema))
+      expect(jpFields.has("address.building_name")).toBe(true)
+      expect(jpFields.has("address.cedex")).toBe(false)
+    })
+
+    it("skips nested Controls hidden by a SHOW rule", async () => {
+      const { container } = renderedAddress(Comp, ADDRESS_VALUES.hidden)
+      await waitFor(() => expect(container.querySelector("label")).toBeTruthy())
+      const fields = locateFields(container, buildIndex(address.schema, address.uischema))
+      expect(fields.has("address.cedex")).toBe(false)
+      expect(fields.has("billing_address.unit")).toBe(false)
+    })
+  })
+}
 
 for (const [rname, Comp] of Object.entries(RENDERERS)) {
   describe(`${rname} DOM mapping (registration fixtures)`, () => {
