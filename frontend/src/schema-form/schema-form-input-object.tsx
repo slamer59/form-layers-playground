@@ -1,6 +1,7 @@
 // Adapted from PrefectHQ/prefect (Apache-2.0), modified.
-import { useCallback, useEffect, useMemo, useRef } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef } from "react";
 import { Card } from "@/components/ui/card";
+import { Separator } from "@/components/ui/separator";
 import { GridCell, GridRow, readLayout, readSpan } from "./layout-grid";
 import { SchemaFormInputKeyValue } from "./schema-form-input-key-value";
 import { SchemaFormProperty } from "./schema-form-property";
@@ -11,6 +12,7 @@ import {
 } from "./types/errors";
 import type { SchemaObject } from "./types/json-schema";
 import { useSchemaFormContext } from "./use-schema-form-context";
+import { isDiscriminatedUnion } from "./utilities/discriminator";
 import { isRecord } from "./utilities/guards";
 import {
 	getConditionalOutcome,
@@ -153,16 +155,26 @@ export function SchemaFormInputObject({
 
 	const layout = useMemo(() => readLayout(property), [property]);
 
-	const renderProperty = (key: string, subProperty: SchemaObject) => (
-		<SchemaFormProperty
-			key={key}
-			value={values?.[key]}
-			onValueChange={(value) => onPropertyValueChange(key, value)}
-			property={subProperty}
-			errors={getPropertyErrors(key)}
-			required={Boolean(property.required?.includes(key))}
-		/>
-	);
+	const renderProperty = (key: string, subProperty: SchemaObject) => {
+		const field = (
+			<SchemaFormProperty
+				value={values?.[key]}
+				onValueChange={(value) => onPropertyValueChange(key, value)}
+				property={subProperty}
+				errors={getPropertyErrors(key)}
+				required={Boolean(property.required?.includes(key))}
+			/>
+		);
+		// a discriminated union (country selector + branch) reads as its own section
+		return isDiscriminatedUnion(subProperty) ? (
+			<Fragment key={key}>
+				<Separator className="my-2" />
+				{field}
+			</Fragment>
+		) : (
+			<Fragment key={key}>{field}</Fragment>
+		);
+	};
 
 	// With a layout, a row is emitted where its first present field sits in the property order;
 	// fields no row lists stay full width. Hidden / absent fields just leave their cell out.

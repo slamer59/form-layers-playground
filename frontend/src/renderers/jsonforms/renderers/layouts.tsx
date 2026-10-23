@@ -1,11 +1,29 @@
-import { rankWith, uiTypeIs, type LayoutProps, type RankedTester } from '@jsonforms/core'
+import { rankWith, Resolve, uiTypeIs, type LayoutProps, type RankedTester } from '@jsonforms/core'
+import { Separator } from '@/components/ui/separator'
 import { clampColumns, GridCell, GridRow } from '@/schema-form/layout-grid'
-import { JsonFormsDispatch, withJsonFormsLayoutProps } from '@jsonforms/react'
+import type { SchemaObject } from '@/schema-form/types/json-schema'
+import { isDiscriminatedUnion } from '@/schema-form/utilities/discriminator'
+import { JsonFormsDispatch, useJsonForms, withJsonFormsLayoutProps } from '@jsonforms/react'
+
+/** A Control whose schema is a discriminated union starts a new section: a rule separates it. */
+function isUnionControl(el: unknown, schema: unknown, rootSchema: unknown): boolean {
+  if (!el || typeof el !== 'object' || !('type' in el) || el.type !== 'Control') return false
+  if (!('scope' in el) || typeof el.scope !== 'string') return false
+  try {
+    return isDiscriminatedUnion(Resolve.schema(schema as SchemaObject, el.scope, rootSchema as SchemaObject) as SchemaObject)
+  } catch {
+    return false
+  }
+}
 
 function Children({ uischema, schema, path, renderers, cells, enabled }: LayoutProps) {
+  const { schema: rootSchema } = useJsonForms()
   const els = (uischema as unknown as { elements: never[] }).elements
   return els.map((el, i) => (
-    <JsonFormsDispatch key={i} uischema={el} schema={schema} path={path} renderers={renderers} cells={cells} enabled={enabled} />
+    <div key={i} className="contents">
+      {isUnionControl(el, schema, rootSchema) && <Separator className="my-1" />}
+      <JsonFormsDispatch uischema={el} schema={schema} path={path} renderers={renderers} cells={cells} enabled={enabled} />
+    </div>
   ))
 }
 

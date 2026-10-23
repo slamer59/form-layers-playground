@@ -6,7 +6,9 @@
 // Without a layout it is the stock shadcn template. Rows collapse to one column under 561px.
 import type { ObjectFieldTemplateProps } from '@rjsf/utils'
 import { Templates } from '@rjsf/shadcn'
-import type { ReactElement } from 'react'
+import { Fragment, type ReactElement } from 'react'
+import { Separator } from '@/components/ui/separator'
+import { isDiscriminatedUnion } from '@/schema-form/utilities/discriminator'
 import { GridCell, GridRow, readLayout, readSpan } from '@/schema-form/layout-grid'
 import type { SchemaObject } from '@/schema-form/types/json-schema'
 
@@ -21,7 +23,20 @@ function rowsOf(props: ObjectFieldTemplateProps): Row[] | undefined {
 export function RowObjectFieldTemplate(props: ObjectFieldTemplateProps) {
   const Default = Templates.ObjectFieldTemplate as (p: ObjectFieldTemplateProps) => ReactElement
   const rows = rowsOf(props)
-  if (!rows) return <Default {...props} />
+  const schemaProps = (props.schema.properties ?? {}) as Record<string, SchemaObject>
+  // a discriminated union (country selector + branch) reads as its own section
+  const contentOf = (name: string, content: ReactElement | null) =>
+    isDiscriminatedUnion(schemaProps[name] ?? {}) ? (
+      <Fragment>
+        <Separator className="my-2" />
+        {content}
+      </Fragment>
+    ) : (
+      content
+    )
+  if (!rows) {
+    return <Default {...props} properties={props.properties.map((p) => ({ ...p, content: contentOf(p.name, p.content) as ReactElement }))} />
+  }
   // a oneOf branch repeats the union field's title right under the selector: drop it
   const branch = !props.uiSchema?.['ui:layout']
 
@@ -31,19 +46,18 @@ export function RowObjectFieldTemplate(props: ObjectFieldTemplateProps) {
   const done = new Set<number>()
   const properties = props.properties.flatMap((p) => {
     const i = rowOf.get(p.name)
-    if (i === undefined) return [p]
+    if (i === undefined) return [{ ...p, content: contentOf(p.name, p.content) as ReactElement }]
     if (done.has(i)) return []
     done.add(i)
     const row = rows[i]
     const fields = row.fields.filter((f) => rowOf.get(f) === i)
-    const schemaProps = (props.schema.properties ?? {}) as Record<string, SchemaObject>
     const content = (
       <GridRow columns={row.columns}>
         {fields.map((f) => {
           const span = row.spans?.[row.fields.indexOf(f)] ?? readSpan(schemaProps[f])
           return (
             <GridCell key={f} span={Math.min(span, row.columns)}>
-              {byName.get(f)?.content}
+              {contentOf(f, byName.get(f)?.content ?? null)}
             </GridCell>
           )
         })}
