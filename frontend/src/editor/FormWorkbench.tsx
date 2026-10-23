@@ -81,7 +81,8 @@ export function FormWorkbench({ form, client, renderer: initial = "tanstack", lo
       .then((s) => { if (live) setEditSpec(s) })
       .catch((e) => { if (live) setLoadError((e as Error).message) })
     return () => { live = false }
-  }, [edit, form, client])
+    // `overlay` changes after a save: the edit spec must re-apply the new nested layout.
+  }, [edit, form, client, overlay])
 
   const persist = async (next: FormOverlay) => {
     try { await saveOverlay(client, form, next); setSaveError([]); await reload() }
@@ -247,7 +248,8 @@ export function FormWorkbench({ form, client, renderer: initial = "tanstack", lo
           <p className="text-sm text-muted-foreground">
             Click a field (or its Edit pill) to edit how <b>{client}</b> sees it. Fields and rows are dragged
             directly on the form: grab a field's grip (or the box) to move it, and use the row toolbar to change
-            columns, order or add rows.
+            columns, order or add rows. Every variant of a union is shown together; the badge on a field lists
+            the variants (countries) it belongs to.
           </p>
         )}
         {saveError.length > 0 && <p role="alert" className="text-sm text-destructive">Server refused: {saveError.join("; ")}</p>}

@@ -72,6 +72,7 @@ const pointerCollision: CollisionDetection = (args) => {
 
 type SchemaNode = {
   type?: string; enum?: unknown[]; format?: string; title?: string; $ref?: string
+  "x-ui"?: { variants?: string[] }
   properties?: Record<string, SchemaNode>; oneOf?: SchemaNode[]; anyOf?: SchemaNode[]; allOf?: SchemaNode[]
   $defs?: Record<string, SchemaNode>; definitions?: Record<string, SchemaNode>
 }
@@ -383,7 +384,8 @@ export function EditableForm({
                 return (
                   <FieldBox
                     key={b.key} box={b} draggable={dragEnabled} selected={b.key === selected} hot={b.key === hover}
-                    tag={tags[b.key]} onSelect={onSelect} onHover={setHover}
+                    tag={tags[b.key]} variants={propertyNode(schema as SchemaNode, b.key)?.["x-ui"]?.variants}
+                    onSelect={onSelect} onHover={setHover}
                     toolbar={dragEnabled && host ? (
                       <RowControls
                         label={host.label} row={host.row} canUp={host.canUp} canDown={host.canDown}
@@ -479,8 +481,8 @@ export function EditableForm({
   )
 }
 
-function FieldBox({ box, draggable, selected, hot, tag, toolbar, onSelect, onHover }: {
-  box: Box; draggable: boolean; selected: boolean; hot: boolean; tag?: FieldTags; toolbar?: ReactNode
+function FieldBox({ box, draggable, selected, hot, tag, variants, toolbar, onSelect, onHover }: {
+  box: Box; draggable: boolean; selected: boolean; hot: boolean; tag?: FieldTags; variants?: string[]; toolbar?: ReactNode
   onSelect: (key: string) => void; onHover: (key: string | null) => void
 }) {
   const drag = useDraggable({ id: `f:${box.key}`, disabled: !draggable })
@@ -513,6 +515,11 @@ function FieldBox({ box, draggable, selected, hot, tag, toolbar, onSelect, onHov
           >
             <GripVertical className="size-3" aria-hidden />
           </button>
+        )}
+        {variants && variants.length > 0 && (
+          <span className="rounded-full border border-border px-2 py-0.5 font-mono text-muted-foreground" title={`Belongs to ${variants.join(", ")}`}>
+            {variants.join(" · ")}
+          </span>
         )}
         {tag?.hidden && <span className="rounded-full bg-muted px-2 py-0.5 font-mono text-muted-foreground">hidden</span>}
         {tag?.required && <span className="rounded-full bg-destructive/10 px-2 py-0.5 font-mono text-destructive-ink">required</span>}

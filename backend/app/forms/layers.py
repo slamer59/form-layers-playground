@@ -633,7 +633,7 @@ def _apply_layouts(schema: dict, overlay: FormOverlay) -> None:
                             field["x-ui"] = {**field.get("x-ui", {}), "span": span}
 
 
-def _flatten_unions(schema: dict) -> set[str]:
+def _flatten_unions(schema: dict, scoped: dict[tuple[str, ...], list[LayoutRow]] | None = None) -> set[str]:
     """Edit mode: a discriminated union becomes one object holding every branch's fields, so the
     renderers display all variations stacked instead of picking the branch of the current value.
     Returns the top-level properties whose union widget must be dropped (it no longer applies)."""
@@ -649,7 +649,7 @@ def _flatten_unions(schema: dict) -> set[str]:
             node = {**target, **{k: v for k, v in node.items() if k != "$ref"}}
         return node
 
-    def merge(union: dict) -> dict:
+    def merge(union: dict, path: tuple[str, ...]) -> dict:
         mapping = (union.get("discriminator") or {}).get("mapping") or {}
         tag_of = {str(ref): str(tag) for tag, ref in mapping.items()}
         properties: dict = {}
@@ -674,9 +674,21 @@ def _flatten_unions(schema: dict) -> set[str]:
                 if len(tags) >= branches:
                     continue      # common to every variant: no need to say so
                 prop = properties.get(name)
-                if isinstance(prop, dict) and not prop.get("description"):
-                    prop["description"] = f"{', '.join(dict.fromkeys(t for t in tags if t))} only"
+                if isinstance(prop, dict):
+                    told = [t for t in dict.fromkeys(tags) if t]
+                    if not prop.get("description"):
+                        prop["description"] = f"{', '.join(told)} only"
+                    prop["x-ui"] = {**(prop.get("x-ui") or {}), "variants": told}
         out: dict = {"type": "object", "properties": properties}
+        rows = (scoped or {}).get(path)
+        if rows:
+            layout = []
+            for row in rows:
+                fields = [f.rsplit(".", 1)[-1] for f in row.fields if f.rsplit(".", 1)[-1] in properties]
+                if fields:
+                    layout.append({"columns": row.columns, "fields": fields})
+            if layout:
+                out["x-ui"] = {"layout": layout}
         for key in ("title",):
             if union.get(key):
                 out[key] = union[key]
@@ -690,25 +702,26 @@ def _flatten_unions(schema: dict) -> set[str]:
 
     flattened: set[str] = set()
 
-    def walk(node, top: bool = False):
+    def walk(node, prefix: tuple[str, ...] = (), top: bool = False):
         if not isinstance(node, dict):
             return
         props = node.get("properties")
         if isinstance(props, dict):
             for name, raw in list(props.items()):
                 sub = deref(raw)
+                path = prefix + (name,)
                 if isinstance(sub, dict) and "oneOf" in sub and "discriminator" in sub:
-                    props[name] = merge(sub)
+                    props[name] = merge(sub, path)
                     if top:
                         flattened.add(name)
-                    walk(props[name])
+                    walk(props[name], path)
                 else:
-                    walk(raw)
+                    walk(raw, path)
         for key in ("oneOf", "anyOf", "allOf"):
             branches = node.get(key)
             if isinstance(branches, list):
                 for branch in branches:
-                    walk(branch)
+                    walk(branch, prefix)
 
     walk(schema, top=True)
     return flattened
@@ -732,7 +745,14 @@ def resolve(base: type[BaseModel], overlay: FormOverlay, name: str = "", show_hi
         props[k] = _flatten_optional(props[k])
 
     _apply_layouts(schema, overlay)
-    flattened = _flatten_unions(schema) if show_hidden else set()
+    flattened: set[str] = set()
+    if show_hidden:
+        scoped_rows: dict[tuple[str, ...], list[LayoutRow]] = {}
+        for row in overlay.layout or []:
+            scope = _row_scope(row)
+            if scope:
+                scoped_rows.setdefault(tuple(scope), []).append(row)
+        flattened = _flatten_unions(schema, scoped_rows)
     nested_scopes = {scope[0] for scope in map(_row_scope, overlay.layout or []) if len(scope) == 1}
 
     conds = []
