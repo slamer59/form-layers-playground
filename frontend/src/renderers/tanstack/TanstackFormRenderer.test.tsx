@@ -272,6 +272,67 @@ describe("address nested union detail", () => {
 	});
 });
 
+describe("nested detail hidden controls", () => {
+	const unionSchema: JsonSchema = {
+		type: "object",
+		properties: {
+			address: {
+				title: "Address",
+				discriminator: { propertyName: "country" },
+				oneOf: [
+					{
+						type: "object",
+						properties: {
+							country: { const: "FR", title: "Country", type: "string" },
+							street: { title: "Street", type: "string" },
+							secret: { title: "Secret", type: "string", default: "s3" },
+						},
+					},
+				],
+			},
+		},
+	};
+	const unionUi: UiSchema = {
+		type: "VerticalLayout",
+		elements: [
+			{
+				type: "Control",
+				scope: "#/properties/address",
+				options: {
+					widget: "select",
+					detail: {
+						type: "VerticalLayout",
+						elements: [
+							{
+								type: "Control",
+								scope: "#/properties/address/properties/street",
+								label: "Street label",
+							},
+							{
+								type: "Control",
+								scope: "#/properties/address/properties/secret",
+								options: { hidden: true },
+							},
+						],
+					},
+				},
+			},
+		],
+	};
+
+	test("a nested Control with options.hidden does not render", () => {
+		render(
+			<TanstackFormRenderer
+				schema={unionSchema}
+				uischema={unionUi}
+				value={{ address: { country: "FR" } }}
+			/>,
+		);
+		expect(screen.getByText("Street label")).toBeInTheDocument();
+		expect(screen.queryByText("Secret")).toBeNull();
+	});
+});
+
 const fixtures = import.meta.glob<{ schema: JsonSchema; uischema: UiSchema }>(
 	"../../../../fixtures/*.json",
 	{ eager: true, import: "default" },
