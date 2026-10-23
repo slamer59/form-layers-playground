@@ -1,0 +1,7 @@
+/*
+ * Tailwind 4 only scans from CSS "roots", and a bare `@source` in a side file is ignored.
+ * Reference the app theme (emits nothing) and emit just the utilities used by @rjsf/shadcn.
+ * Alternative: add `@source "../node_modules/@rjsf/shadcn";` to src/index.css.
+ */
+@reference "../../index.css";
+@import "tailwindcss/utilities" layer(utilities) source("../../../node_modules/@rjsf/shadcn");
