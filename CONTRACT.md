@@ -25,6 +25,28 @@ Discriminated unions: the model hints `x-ui.layout` per branch (overlays only re
 GET /api/types                  every type: default_widget, widgets, overlay properties, status editable|limited
 GET /api/forms/{form}/fields    same per field of one form, with code limits, choices, required in code
 
+## Pre-commit hook
+
+`.githooks/pre-commit` (POSIX sh, executable) gates commits on the fast local checks. It resolves the repo
+root from its own location, so it can be invoked from any subdirectory, and runs:
+
+1. `cd frontend && bunx tsc -b` — type build (no vite).
+2. `cd frontend && bunx vitest run` — frontend unit tests.
+3. `cd backend && uv run pytest -q` — backend tests.
+
+It prints a banner per step, stops at the first failure with a `FAILED: <step>` line and exits non-zero.
+No network, no dev servers: `bun run a11y` is NOT part of it.
+
+Enable once per clone (hooks are not cloned/activated automatically):
+
+    git config core.hooksPath .githooks
+
+Emergency bypass for a single commit:
+
+    git commit --no-verify
+
+CI (`bun run test`, `bun run build`) remains the source of truth; the hook is a fast local mirror of it.
+
 ## Accessibility
 
 `cd frontend && bun run a11y` (or `bun run a11y` at the root) scans every page in Chromium with axe-core (colour contrast included), plain, in edit mode, and in edit mode with a field selected. It needs the dev servers up (`bun run dev`); `BASE_URL` overrides `http://localhost:5173`; `--json` prints a machine-readable summary on stdout. Exit code 1 on any serious/critical violation. It is not part of `bun run test` because it needs running servers. `bunx vitest run src/a11y` checks each renderer with vitest-axe (no servers needed).
