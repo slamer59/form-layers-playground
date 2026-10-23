@@ -140,7 +140,7 @@ def _branch(title: str, rows: list[dict]) -> ConfigDict:
 
 class FrAddress(BaseModel):
     model_config = _branch("France", [{"columns": 2, "fields": ["postal_code", "city"]}])
-    country: Literal["FR"] = Field("FR", title="Country")
+    country: Literal["FR"] = Field(title="Country")
     street: str = Field(min_length=1, title="Street", json_schema_extra=ui(placeholder="12 rue de Rivoli"))
     postal_code: str = Field(pattern=r"^\d{5}$", title="Postal code", json_schema_extra=ui(placeholder="75001", span=1))
     city: str = Field(min_length=1, title="City")
@@ -148,7 +148,7 @@ class FrAddress(BaseModel):
 
 class DeAddress(BaseModel):
     model_config = _branch("Germany", [{"columns": 3, "fields": ["postal_code", "city"]}])
-    country: Literal["DE"] = Field("DE", title="Country")
+    country: Literal["DE"] = Field(title="Country")
     street: str = Field(min_length=1, title="Street and number")
     postal_code: str = Field(pattern=r"^\d{5}$", title="Postleitzahl", json_schema_extra=ui(placeholder="10115"))
     city: str = Field(min_length=1, title="City", json_schema_extra=ui(span=2))
@@ -160,7 +160,7 @@ UsState = Literal["CA", "NY", "TX", "WA", "FL", "IL"]
 class UsAddress(BaseModel):
     model_config = _branch("United States", [{"columns": 2, "fields": ["city", "state"]},
                                              {"columns": 2, "fields": ["zip"]}])
-    country: Literal["US"] = Field("US", title="Country")
+    country: Literal["US"] = Field(title="Country")
     street: str = Field(min_length=1, title="Street address")
     city: str = Field(min_length=1, title="City")
     state: UsState = Field(title="State", json_schema_extra=ui(widget="select"))
@@ -173,7 +173,7 @@ Prefecture = Literal["Tokyo", "Osaka", "Kyoto", "Hokkaido", "Fukuoka", "Aichi"]
 class JpAddress(BaseModel):
     model_config = _branch("Japan", [{"columns": 2, "fields": ["postal_code", "prefecture"]},
                                      {"columns": 2, "fields": ["city", "street"]}])
-    country: Literal["JP"] = Field("JP", title="Country")
+    country: Literal["JP"] = Field(title="Country")
     prefecture: Prefecture = Field(title="Prefecture", json_schema_extra=ui(widget="select"))
     city: str = Field(min_length=1, title="City")
     street: str = Field(min_length=1, title="Street")

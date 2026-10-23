@@ -2,6 +2,7 @@ import Form from '@rjsf/shadcn'
 import type { ErrorSchema, RJSFSchema, UiSchema } from '@rjsf/utils'
 import validator from '@rjsf/validator-ajv8'
 import { useMemo } from 'react'
+import { RowObjectFieldTemplate } from './RowObjectFieldTemplate'
 import { deriveRjsf, type RjsfSpec } from './deriveRjsf'
 
 export type FormError = { path: string[]; message: string }
@@ -40,6 +41,7 @@ export function RjsfRenderer({ schema, uischema, rjsf, value, onChange, errors =
       schema={spec.schema as RJSFSchema}
       uiSchema={spec.uiSchema as UiSchema}
       validator={validator}
+      templates={{ ObjectFieldTemplate: RowObjectFieldTemplate }}
       formData={value}
       extraErrors={extraErrors}
       noHtml5Validate

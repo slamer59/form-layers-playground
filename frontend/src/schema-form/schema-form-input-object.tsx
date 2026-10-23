@@ -1,6 +1,7 @@
 // Adapted from PrefectHQ/prefect (Apache-2.0), modified.
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import { Card } from "@/components/ui/card";
+import { GridCell, GridRow, readLayout, readSpan } from "./layout-grid";
 import { SchemaFormInputKeyValue } from "./schema-form-input-key-value";
 import { SchemaFormProperty } from "./schema-form-property";
 import {
@@ -150,18 +151,51 @@ export function SchemaFormInputObject({
 
 	const ownErrors = errors.filter((error) => typeof error === "string");
 
+	const layout = useMemo(() => readLayout(property), [property]);
+
+	const renderProperty = (key: string, subProperty: SchemaObject) => (
+		<SchemaFormProperty
+			key={key}
+			value={values?.[key]}
+			onValueChange={(value) => onPropertyValueChange(key, value)}
+			property={subProperty}
+			errors={getPropertyErrors(key)}
+			required={Boolean(property.required?.includes(key))}
+		/>
+	);
+
+	// With a layout, a row is emitted where its first present field sits in the property order;
+	// fields no row lists stay full width. Hidden / absent fields just leave their cell out.
+	const body = (() => {
+		if (!layout) return properties.map(([key, sub]) => renderProperty(key, sub));
+		const byKey = new Map(properties);
+		const rowOf = new Map<string, number>();
+		layout.forEach((row, i) => {
+			for (const f of row.fields) if (byKey.has(f) && !rowOf.has(f)) rowOf.set(f, i);
+		});
+		const done = new Set<number>();
+		return properties.flatMap(([key, sub]) => {
+			const i = rowOf.get(key);
+			if (i === undefined) return [renderProperty(key, sub)];
+			if (done.has(i)) return [];
+			done.add(i);
+			const row = layout[i];
+			const keys = row.fields.filter((f) => rowOf.get(f) === i);
+			return [
+				<GridRow key={`row-${i}`} columns={row.columns}>
+					{keys.map((f) => (
+						<GridCell key={f} span={Math.min(readSpan(byKey.get(f)), row.columns)}>
+							{renderProperty(f, byKey.get(f) as SchemaObject)}
+						</GridCell>
+					))}
+				</GridRow>,
+			];
+		});
+	})();
+
 	const output = (
 		<div className="flex flex-col gap-4">
-			{properties.map(([key, subProperty]) => (
-				<SchemaFormProperty
-					key={key}
-					value={values?.[key]}
-					onValueChange={(value) => onPropertyValueChange(key, value)}
-					property={subProperty}
-					errors={getPropertyErrors(key)}
-					required={Boolean(property.required?.includes(key))}
-				/>
-			))}
+			{body}
 			{isDict && (
 				<SchemaFormInputKeyValue
 					values={extraValues}

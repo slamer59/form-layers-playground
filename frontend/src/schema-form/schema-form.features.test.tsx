@@ -185,3 +185,74 @@ describe("(d) recursion guard", () => {
 		expect(screen.getAllByTestId("collapsed-children").length).toBeGreaterThan(0);
 	});
 });
+
+describe("(e) discriminated union as a select + branch layout", () => {
+	const schema: SchemaObject = {
+		type: "object",
+		properties: {
+			address: {
+				title: "Address",
+				"x-widget": "select",
+				oneOf: [{ $ref: "#/$defs/Fr" }, { $ref: "#/$defs/Us" }],
+				discriminator: { propertyName: "country", mapping: { FR: "#/$defs/Fr", US: "#/$defs/Us" } },
+			},
+		},
+		$defs: {
+			Fr: {
+				title: "France",
+				type: "object",
+				"x-ui": { layout: [{ columns: 2, fields: ["postal_code", "city"] }] },
+				required: ["city"],
+				properties: {
+					country: { const: "FR", type: "string", title: "Country" },
+					street: { type: "string", title: "Street" },
+					postal_code: { type: "string", title: "Postal code" },
+					city: { type: "string", title: "City", "x-ui": { span: 1 } },
+				},
+			},
+			Us: {
+				title: "United States",
+				type: "object",
+				properties: {
+					country: { const: "US", type: "string", title: "Country" },
+					zip: { type: "string", title: "ZIP" },
+				},
+			},
+		},
+	};
+
+	test("one country select, no tabs; picking swaps the sub-form and drops the other branch", async () => {
+		const spy = vi.fn();
+		const user = userEvent.setup();
+		render(<Harness schema={schema} spy={spy} />);
+		expect(screen.queryByRole("tab")).toBeNull();
+		expect(screen.queryByLabelText(/Postal code/)).toBeNull();
+		await user.click(screen.getByRole("combobox", { name: "Country" }));
+		await user.click(await screen.findByRole("option", { name: "France" }));
+		await waitFor(() => expect(lastCall(spy)).toEqual({ address: { country: "FR" } }));
+		await user.type(screen.getByLabelText(/Postal code/), "75001");
+		await waitFor(() => expect(lastCall(spy)).toEqual({ address: { country: "FR", postal_code: "75001" } }));
+
+		await user.click(screen.getByRole("combobox", { name: "Country" }));
+		await user.click(await screen.findByRole("option", { name: "United States" }));
+		await waitFor(() => expect(lastCall(spy)).toEqual({ address: { country: "US" } }));
+		expect(screen.getByLabelText(/ZIP/)).toBeInTheDocument();
+		expect(screen.queryByLabelText(/Postal code/)).toBeNull();
+	});
+
+	test("the branch lays postal_code and city out in one row", () => {
+		render(<Harness schema={schema} initial={{ address: { country: "FR" } }} />);
+		const row = screen.getByTestId("layout-row");
+		expect(row).toHaveAttribute("data-columns", "2");
+		expect(row).toContainElement(screen.getByLabelText(/Postal code/));
+		expect(row).toContainElement(screen.getByLabelText(/City/));
+		expect(row).not.toContainElement(screen.getByLabelText(/Street/));
+	});
+
+	test("without x-widget=select the union still renders tabs", () => {
+		const tabs = structuredClone(schema);
+		delete (tabs.properties as Record<string, SchemaObject>).address["x-widget"];
+		render(<Harness schema={tabs} initial={{ address: { country: "FR" } }} />);
+		expect(screen.getAllByRole("tab")).toHaveLength(2);
+	});
+});

@@ -3,6 +3,7 @@ import { describe, expect, test } from "vitest";
 import type { SchemaObject } from "@/schema-form/types/json-schema";
 import {
 	buildDisplaySchema,
+	extractLayout,
 	evaluateHidden,
 	scopeToPath,
 	type UiSchema,
@@ -123,5 +124,43 @@ describe("uischema", () => {
 		});
 		const same = { name: "x", secret: "kept" };
 		expect(withHiddenDefaults(schema, ["secret"], same)).toBe(same);
+	});
+});
+
+describe("row layout", () => {
+	const rowsUi: UiSchema = {
+		type: "VerticalLayout",
+		elements: [
+			{
+				type: "HorizontalLayout",
+				options: { columns: 3, spans: [2, 1] },
+				elements: [
+					{ type: "Control", scope: "#/properties/name" },
+					{ type: "Control", scope: "#/properties/has_allergies" },
+				],
+			},
+			{ type: "HorizontalLayout", options: { columns: 1, spans: [1] }, elements: [{ type: "Control", scope: "#/properties/allergies" }] },
+		],
+	};
+
+	test("extractLayout keeps row grouping, columns and spans", () => {
+		expect(extractLayout(rowsUi)).toEqual({
+			rows: [
+				{ columns: 3, fields: ["name", "has_allergies"] },
+				{ columns: 1, fields: ["allergies"] },
+			],
+			spans: { name: 2, has_allergies: 1, allergies: 1 },
+		});
+		expect(extractLayout({ type: "VerticalLayout", elements: [] })).toBeUndefined();
+	});
+
+	test("buildDisplaySchema carries layout and spans on the schema", () => {
+		const out = buildDisplaySchema(schema, rowsUi);
+		expect(out["x-ui"]).toEqual({ layout: [
+			{ columns: 3, fields: ["name", "has_allergies"] },
+			{ columns: 1, fields: ["allergies"] },
+		] });
+		expect(out.properties?.name["x-ui"]).toEqual({ span: 2 });
+		expect(Object.keys(out.properties ?? {})).toEqual(["name", "has_allergies", "allergies"]);
 	});
 });

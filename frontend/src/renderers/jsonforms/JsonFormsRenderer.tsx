@@ -1,6 +1,8 @@
 import { JsonForms } from '@jsonforms/react'
 import type { ErrorObject } from 'ajv'
+import { createAjv } from '@jsonforms/core'
 import { useMemo } from 'react'
+import { withoutDiscriminatorMapping } from '@/schema-form/utilities/ajv'
 import { shadcnRenderers } from './renderers'
 
 export type FormError = { path: string[]; message: string }
@@ -16,6 +18,9 @@ export type JsonFormsRendererProps = {
   onSubmit?: (value: Record<string, unknown>) => void
 }
 
+// one-of + discriminator: validate only the selected branch
+const ajv = createAjv({ discriminator: true })
+
 const toAjv = (errs: FormError[]): ErrorObject[] =>
   errs.map((e) => ({
     instancePath: e.path.length ? '/' + e.path.join('/') : '',
@@ -26,6 +31,7 @@ const toAjv = (errs: FormError[]): ErrorObject[] =>
   }))
 
 export function JsonFormsRenderer({ schema, uischema, value, onChange, errors = [], onSubmit }: JsonFormsRendererProps) {
+  const cleanSchema = useMemo(() => withoutDiscriminatorMapping(schema), [schema])
   const additionalErrors = useMemo(() => toAjv(errors), [errors])
   return (
     <form
@@ -36,10 +42,11 @@ export function JsonFormsRenderer({ schema, uischema, value, onChange, errors = 
       }}
     >
       <JsonForms
-        schema={schema as never}
+        schema={cleanSchema as never}
         uischema={uischema as never}
         data={value}
         renderers={shadcnRenderers}
+        ajv={ajv}
         additionalErrors={additionalErrors}
         validationMode="ValidateAndShow"
         onChange={({ data }) => {

@@ -32,10 +32,48 @@ export type UiLayout = {
 	elements?: UiElement[];
 	label?: string;
 	rule?: UiRule;
+	/** HorizontalLayout: `columns` (1-4) and one `spans` entry per element. */
+	options?: { columns?: number; spans?: number[]; [key: string]: unknown };
 };
 
 export type UiElement = UiControl | UiLayout;
 export type UiSchema = UiElement;
+
+export type LayoutInfo = {
+	rows: { columns: number; fields: string[] }[];
+	spans: Record<string, number>;
+};
+
+/**
+ * Top-level HorizontalLayout rows -> `{rows, spans}` (field = first path segment of the Control).
+ * Server shape: HorizontalLayout { options: { columns, spans[] }, elements: Control[] }.
+ * Nested layouts (inside a Group, or whose Controls are not top-level) are ignored.
+ */
+export function extractLayout(ui: UiSchema | undefined): LayoutInfo | undefined {
+	const top = (ui as UiLayout | undefined)?.elements;
+	if (!top) return undefined;
+	const rows: LayoutInfo["rows"] = [];
+	const spans: Record<string, number> = {};
+	for (const el of top) {
+		if (el.type !== "HorizontalLayout") continue;
+		const layout = el as UiLayout;
+		const controls = (layout.elements ?? []).filter(
+			(c): c is UiControl => c.type === "Control",
+		);
+		const fields: string[] = [];
+		controls.forEach((c, i) => {
+			const path = scopeToPath(c.scope);
+			if (path.length !== 1) return;
+			fields.push(path[0]);
+			const span = layout.options?.spans?.[i];
+			if (typeof span === "number") spans[path[0]] = span;
+		});
+		if (fields.length === 0) continue;
+		const columns = layout.options?.columns ?? fields.length;
+		rows.push({ columns: Math.min(Math.max(columns, 1), 4), fields });
+	}
+	return rows.length > 0 ? { rows, spans } : undefined;
+}
 
 type FlatControl = { control: UiControl; rules: UiRule[] };
 
@@ -222,6 +260,16 @@ export function buildDisplaySchema(
 		const path = hidden.split("/");
 		const parent = parentOf(out, path, schema);
 		if (parent?.properties) delete parent.properties[path[path.length - 1]];
+	}
+
+	// row/column layout: carried on the schema as `x-ui.layout` / `x-ui.span` (read by the object input)
+	const layout = extractLayout(ui);
+	if (layout) {
+		out["x-ui"] = { ...(isRecord(out["x-ui"]) ? out["x-ui"] : {}), layout: layout.rows };
+		for (const [key, span] of Object.entries(layout.spans)) {
+			const prop = out.properties?.[key];
+			if (prop) prop["x-ui"] = { ...(isRecord(prop["x-ui"]) ? prop["x-ui"] : {}), span };
+		}
 	}
 	return out;
 }

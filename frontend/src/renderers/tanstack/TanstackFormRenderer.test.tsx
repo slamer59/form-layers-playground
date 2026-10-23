@@ -155,3 +155,31 @@ describe("fixtures", () => {
 		}
 	});
 });
+
+describe("HorizontalLayout rows", () => {
+	test("renders rows as grids with columns, spans and one cell per field", () => {
+		const ui: UiSchema = {
+			type: "VerticalLayout",
+			elements: [
+				{
+					type: "HorizontalLayout",
+					options: { columns: 3, spans: [2, 1] },
+					elements: [
+						{ type: "Control", scope: "#/properties/name" },
+						{ type: "Control", scope: "#/properties/email" },
+					],
+				},
+				{ type: "HorizontalLayout", options: { columns: 1, spans: [1] }, elements: [{ type: "Control", scope: "#/properties/age" }] },
+			],
+		};
+		render(<TanstackFormRenderer schema={schema} uischema={ui} value={{}} />);
+		const rows = screen.getAllByTestId("layout-row");
+		expect(rows.map((r) => r.getAttribute("data-columns"))).toEqual(["3", "1"]);
+		expect(rows[0].children).toHaveLength(2);
+		expect((rows[0].children[0] as HTMLElement).style.getPropertyValue("--span")).toBe("span 2");
+		expect(rows[0]).toContainElement(screen.getByLabelText(/Name/));
+		expect(rows[0]).toContainElement(screen.getByLabelText(/Email/));
+		expect(rows[1]).toContainElement(screen.getByLabelText(/Age/));
+		expect(screen.queryByLabelText(/Token/)).toBeNull();
+	});
+});

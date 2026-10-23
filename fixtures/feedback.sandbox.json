@@ -1,0 +1,220 @@
+{
+  "schema": {
+    "properties": {
+      "rating": {
+        "maximum": 5,
+        "minimum": 1,
+        "title": "Rating",
+        "type": "integer"
+      },
+      "topic": {
+        "default": "other",
+        "enum": [
+          "bug",
+          "idea",
+          "praise",
+          "other"
+        ],
+        "title": "Topic",
+        "type": "string"
+      },
+      "message": {
+        "default": "",
+        "maxLength": 500,
+        "title": "Message",
+        "type": "string"
+      },
+      "contact_me": {
+        "default": false,
+        "title": "Contact me about this",
+        "type": "boolean"
+      },
+      "email": {
+        "default": null,
+        "title": "Email",
+        "type": "string"
+      }
+    },
+    "required": [
+      "rating"
+    ],
+    "title": "Feedback__sandbox",
+    "type": "object",
+    "allOf": [
+      {
+        "if": {
+          "properties": {
+            "contact_me": {
+              "const": true
+            }
+          },
+          "required": [
+            "contact_me"
+          ]
+        },
+        "then": {
+          "required": [
+            "email"
+          ]
+        }
+      }
+    ]
+  },
+  "uischema": {
+    "type": "VerticalLayout",
+    "elements": [
+      {
+        "type": "Control",
+        "scope": "#/properties/rating",
+        "options": {
+          "widget": "input"
+        }
+      },
+      {
+        "type": "Control",
+        "scope": "#/properties/topic",
+        "options": {
+          "widget": "radio"
+        }
+      },
+      {
+        "type": "Control",
+        "scope": "#/properties/message",
+        "options": {
+          "widget": "textarea"
+        }
+      },
+      {
+        "type": "Control",
+        "scope": "#/properties/contact_me",
+        "options": {
+          "widget": "checkbox"
+        }
+      },
+      {
+        "type": "Control",
+        "scope": "#/properties/email",
+        "options": {
+          "widget": "input",
+          "placeholder": "you@company.com"
+        },
+        "rule": {
+          "effect": "SHOW",
+          "condition": {
+            "scope": "#",
+            "schema": {
+              "properties": {
+                "contact_me": {
+                  "const": true
+                }
+              },
+              "required": [
+                "contact_me"
+              ]
+            }
+          }
+        }
+      }
+    ]
+  },
+  "rjsf": {
+    "schema": {
+      "properties": {
+        "rating": {
+          "maximum": 5,
+          "minimum": 1,
+          "title": "Rating",
+          "type": "integer"
+        },
+        "topic": {
+          "default": "other",
+          "enum": [
+            "bug",
+            "idea",
+            "praise",
+            "other"
+          ],
+          "title": "Topic",
+          "type": "string"
+        },
+        "message": {
+          "default": "",
+          "maxLength": 500,
+          "title": "Message",
+          "type": "string"
+        },
+        "contact_me": {
+          "default": false,
+          "title": "Contact me about this",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "rating"
+      ],
+      "title": "Feedback__sandbox",
+      "type": "object",
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "contact_me": {
+                "const": true
+              }
+            },
+            "required": [
+              "contact_me"
+            ]
+          },
+          "then": {
+            "required": [
+              "email"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "contact_me": {
+                "const": true
+              }
+            },
+            "required": [
+              "contact_me"
+            ]
+          },
+          "then": {
+            "properties": {
+              "email": {
+                "title": "Email",
+                "type": "string"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "uiSchema": {
+      "topic": {
+        "ui:widget": "radio"
+      },
+      "message": {
+        "ui:widget": "textarea"
+      },
+      "contact_me": {
+        "ui:widget": "checkbox"
+      },
+      "email": {
+        "ui:placeholder": "you@company.com"
+      },
+      "ui:order": [
+        "rating",
+        "topic",
+        "message",
+        "contact_me",
+        "email",
+        "*"
+      ]
+    }
+  }
+}

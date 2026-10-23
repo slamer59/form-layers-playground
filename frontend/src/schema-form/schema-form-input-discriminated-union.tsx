@@ -2,6 +2,14 @@
 // The branch is picked by the discriminator field's value (via mapping / const) and
 // switching writes the new tag into that field.
 import { useMemo, useRef } from "react";
+import { Label } from "@/components/ui/label";
+import {
+	Select,
+	SelectContent,
+	SelectItem,
+	SelectTrigger,
+	SelectValue,
+} from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { SchemaFormProperty } from "./schema-form-property";
 import type { SchemaFormErrors } from "./types/errors";
@@ -21,6 +29,9 @@ export type SchemaFormInputDiscriminatedUnionProps = {
 	};
 	onValueChange: (value: unknown) => void;
 	errors: SchemaFormErrors;
+	/** "tabs" (default) keeps typed values of other branches in memory; "select" is a clean swap. */
+	selector?: "tabs" | "select";
+	id?: string;
 };
 
 export function SchemaFormInputDiscriminatedUnion({
@@ -28,6 +39,8 @@ export function SchemaFormInputDiscriminatedUnion({
 	property,
 	onValueChange,
 	errors,
+	selector = "tabs",
+	id,
 }: SchemaFormInputDiscriminatedUnionProps) {
 	const { schema } = useSchemaFormContext();
 	const { propertyName } = property.discriminator;
@@ -45,7 +58,8 @@ export function SchemaFormInputDiscriminatedUnion({
 		if (isRecord(value) && selected) {
 			remembered.current.set(selected.tag, value);
 		}
-		const previous = remembered.current.get(tag) ?? {};
+		const previous =
+			selector === "select" ? {} : (remembered.current.get(tag) ?? {});
 		onValueChange({ ...previous, [propertyName]: tag });
 	}
 
@@ -53,6 +67,54 @@ export function SchemaFormInputDiscriminatedUnion({
 		() => (selected ? withoutDiscriminatorField(selected.schema, propertyName) : undefined),
 		[selected, propertyName],
 	);
+
+	if (selector === "select") {
+		const tagTitle = branches[0]?.schema.properties?.[propertyName]?.title;
+		const label = typeof tagTitle === "string" ? tagTitle : propertyName;
+		const labels = Object.fromEntries(branches.map((b) => [b.tag, b.label]));
+		return (
+			<div className="flex flex-col gap-4">
+				<div className="flex flex-col gap-2">
+					<Label htmlFor={id}>{label}</Label>
+					<Select
+						value={selected ? selectedTag : null}
+						onValueChange={(tag) => tag && onSelect(String(tag))}
+					>
+						<SelectTrigger id={id} className="w-full" aria-label={label}>
+							<SelectValue>
+								{(tag: string | null) =>
+									tag ? (
+										(labels[tag] ?? tag)
+									) : (
+										<span className="text-muted-foreground">{`Choose a ${label.toLowerCase()}`}</span>
+									)
+								}
+							</SelectValue>
+						</SelectTrigger>
+						<SelectContent>
+							{branches.map((branch) => (
+								<SelectItem key={branch.tag} value={branch.tag}>
+									{branch.label}
+								</SelectItem>
+							))}
+						</SelectContent>
+					</Select>
+				</div>
+				{displayed && (
+					<SchemaFormProperty
+						key={selectedTag}
+						value={value}
+						property={displayed}
+						onValueChange={onValueChange}
+						errors={errors}
+						showLabel={false}
+						nested={false}
+						required={false}
+					/>
+				)}
+			</div>
+		);
+	}
 
 	return (
 		<Tabs value={selectedTag} onValueChange={(tag) => onSelect(String(tag))}>

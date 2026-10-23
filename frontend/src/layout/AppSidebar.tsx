@@ -14,7 +14,7 @@ export const SHOWCASES = [
   { id: "jsonforms", label: "JSON Forms", hint: "custom shadcn renderers" },
 ] as const
 
-const EDITORS = ["registration", "feedback", "nasty"]
+const EDITORS = ["registration", "feedback", "nasty", "address"]
 
 export function AppSidebar() {
   const path = useRouterState({ select: (s) => s.location.pathname })

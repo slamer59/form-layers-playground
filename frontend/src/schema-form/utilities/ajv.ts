@@ -7,11 +7,30 @@ const ajv = new Ajv2020({
 	allErrors: true,
 	strict: false,
 	validateFormats: true,
+	// oneOf + discriminator: validate only the branch the tag selects (no noise from the others)
+	discriminator: true,
 });
 addFormats(ajv);
 // formats emitted by other generators that ajv-formats does not know
 for (const name of ["json-string", "time-delta", "password"]) {
 	ajv.addFormat(name, true);
+}
+
+/** ajv's `discriminator` option rejects `mapping` (pydantic emits it); the const tags suffice. */
+export function withoutDiscriminatorMapping<T>(node: T): T {
+	if (Array.isArray(node)) return node.map(withoutDiscriminatorMapping) as T;
+	if (node && typeof node === "object") {
+		const out: Record<string, unknown> = {};
+		for (const [k, v] of Object.entries(node)) {
+			if (k === "discriminator" && v && typeof v === "object") {
+				const { mapping: _mapping, ...rest } = v as Record<string, unknown>;
+				void _mapping;
+				out[k] = rest;
+			} else out[k] = withoutDiscriminatorMapping(v);
+		}
+		return out as T;
+	}
+	return node;
 }
 
 const rootCaches = new WeakMap<object, Map<string, ValidateFunction | null>>();
@@ -27,7 +46,7 @@ function compileCached(
 	}
 	let fn: ValidateFunction | null = null;
 	try {
-		fn = ajv.compile(schema);
+		fn = ajv.compile(withoutDiscriminatorMapping(schema));
 	} catch {
 		fn = null;
 	}
@@ -89,7 +108,7 @@ export function validateValues(
 	let fn = compiledRoots.get(schema);
 	if (fn === undefined) {
 		try {
-			fn = ajv.compile(schema);
+			fn = ajv.compile(withoutDiscriminatorMapping(schema));
 		} catch {
 			fn = null;
 		}

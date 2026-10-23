@@ -5,8 +5,8 @@ registration:
       required: true
     age:
       widget: slider
-      min: 18.0
       span: 2
+      min: 18.0
     allergies:
       widget: multiselect
       choices:
@@ -21,9 +21,17 @@ registration:
   - has_allergies
   - allergies
   layout:
-  - {columns: 2, fields: [name, email]}
-  - {columns: 3, fields: [age, has_allergies, comment]}
-  - {columns: 1, fields: [allergies]}
+  - columns: 2
+    fields:
+    - name
+    - email
+  - columns: 3
+    fields:
+    - age
+    - has_allergies
+    - comment
+  - fields:
+    - allergies
 feedback:
   fields:
     rating:
@@ -50,4 +58,7 @@ address:
       span: 2
       label: Delivery address
   layout:
-  - {columns: 3, fields: [name, address]}
+  - columns: 3
+    fields:
+    - name
+    - address

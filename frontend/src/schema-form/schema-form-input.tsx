@@ -101,13 +101,6 @@ function SchemaFormInputInner({
 	nested = true,
 }: SchemaFormInputProps) {
 	const widget = getWidget(property);
-	if (widget && widget !== "checkboxes" && widget !== "multiselect") {
-		const element = renderWidget({ widget, value, onValueChange, property, id });
-		if (element) {
-			return element;
-		}
-	}
-
 	if (isDiscriminatedUnion(property)) {
 		return (
 			<SchemaFormInputDiscriminatedUnion
@@ -115,8 +108,17 @@ function SchemaFormInputInner({
 				property={property}
 				onValueChange={onValueChange}
 				errors={errors}
+				selector={widget === "select" ? "select" : "tabs"}
+				id={id}
 			/>
 		);
+	}
+
+	if (widget && widget !== "checkboxes" && widget !== "multiselect") {
+		const element = renderWidget({ widget, value, onValueChange, property, id });
+		if (element) {
+			return element;
+		}
 	}
 
 	if (isAnyOfObject(property)) {

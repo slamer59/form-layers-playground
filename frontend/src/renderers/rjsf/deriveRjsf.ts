@@ -23,7 +23,16 @@ export type RjsfSpec = { schema: Json; uiSchema: Json }
 export function deriveRjsf(schema: Json, uischema: Json): RjsfSpec {
   const ui: Json = {}
   const listed: string[] = []
+  const rows: Json[] = []
   const walk = (el: Json) => {
+    if (el.type === 'HorizontalLayout' && Array.isArray(el.elements)) {
+      const o = (el.options ?? {}) as { columns?: number; spans?: number[] }
+      const before = listed.length
+      ;(el.elements as Json[]).forEach(walk)
+      const fields = listed.slice(before)
+      rows.push({ columns: o.columns ?? fields.length, fields, spans: o.spans ?? fields.map(() => 1) })
+      return
+    }
     if (Array.isArray(el.elements)) return (el.elements as Json[]).forEach(walk)
     if (el.type !== 'Control' || typeof el.scope !== 'string') return
     const name = el.scope.replace('#/properties/', '')
@@ -42,5 +51,6 @@ export function deriveRjsf(schema: Json, uischema: Json): RjsfSpec {
   const props = Object.keys((schema.properties ?? {}) as Json)
   for (const p of props) if (!listed.includes(p)) ui[p] = { 'ui:widget': 'hidden' }
   ui['ui:order'] = [...listed, '*']
+  if (rows.length) ui['ui:layout'] = rows
   return { schema, uiSchema: ui }
 }
