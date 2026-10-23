@@ -2,6 +2,8 @@ import { Link, useParams } from "@tanstack/react-router"
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { FieldOutline } from "@/editor/FieldOutline"
+import { effectiveOrder } from "@/editor/order"
 import { FieldInspectorPanel, type Dependency } from "@/editor/FieldInspectorPanel"
 import { type FieldOverlay, type JsonProp } from "@/editor/overlay"
 import {
@@ -41,6 +43,14 @@ export function FormPage() {
   const persist = async (next: FormOverlay) => {
     try { await saveOverlay(client, form, next); setSaveError([]); await reload() }
     catch (e) { const b = (e as { body?: { detail?: string[] } }).body; setSaveError(b?.detail ?? [(e as Error).message]) }
+  }
+  // Optimistic outline order: shown immediately, dropped on success (reload brings the saved one) or failure (rollback).
+  const [pendingOrder, setPendingOrder] = useState<string[] | null>(null)
+  const reorder = async (next: string[]) => {
+    setPendingOrder(next)
+    try { await saveOverlay(client, form, { ...overlay, order: next }); setSaveError([]); await reload() }
+    catch (e) { const b = (e as { body?: { detail?: string[] } }).body; setSaveError(b?.detail ?? [(e as Error).message]) }
+    finally { setPendingOrder(null) }
   }
   const fieldOverlay = (sel && overlay.fields?.[sel]) || {}
   const setField = (key: string, next: FieldOverlay) => {
@@ -90,12 +100,12 @@ export function FormPage() {
 
       {edit && (
         <div className="space-y-2 rounded-lg border border-dashed p-3">
-          <p className="text-sm text-muted-foreground">Select a field to edit how <b>{client}</b> sees it:</p>
-          <div className="flex flex-wrap gap-2">
-            {Object.keys(props).map((k) => (
-              <Button key={k} size="sm" variant={sel === k ? "default" : "outline"} className="font-mono" onClick={() => setSel(k)}>{k}</Button>
-            ))}
-          </div>
+          <p className="text-sm text-muted-foreground">Select a field to edit how <b>{client}</b> sees it, or drag to reorder:</p>
+          <FieldOutline
+            order={pendingOrder ?? effectiveOrder(Object.keys(props), overlay.order)}
+            fields={overlay.fields} rules={overlay.rules} required={spec.schema.required}
+            selected={sel} onSelect={setSel} onReorder={(n) => void reorder(n)}
+          />
           {saveError.length > 0 && <p role="alert" className="text-sm text-destructive">Server refused: {saveError.join("; ")}</p>}
         </div>
       )}
