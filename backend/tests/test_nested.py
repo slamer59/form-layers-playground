@@ -384,6 +384,18 @@ def test_dotted_rows_empty_for_a_branch_are_dropped():
         assert {"columns": 2, "fields": ["state", "zip"]} not in layout
 
 
+def test_branch_property_order_follows_the_rows():
+    """Renderers walk properties in schema order; dotted rows must reorder them, or every
+    renderer shows the branch in model order regardless of the layout."""
+    overlay = form_ov({"layout": [
+        {"columns": 2, "fields": ["address.has_cedex", "address.cedex"]},
+        {"columns": 2, "fields": ["address.postal_code", "address.city"]},
+    ]})
+    delivery = branches(resolve(AddressBook, overlay, "o").schema_)
+    assert list(delivery["FR"]["properties"])[:4] == ["has_cedex", "cedex", "postal_code", "city"]
+    assert set(list(delivery["FR"]["properties"])[4:]) == {"country", "street"}
+
+
 def test_dotted_rows_do_not_drive_the_top_level_uischema():
     overlay = form_ov({"layout": [
         {"columns": 2, "fields": ["name", "ship_to_other"]},
