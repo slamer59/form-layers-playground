@@ -92,13 +92,19 @@ class FieldOverlay(BaseModel):
 
 
 class Condition(BaseModel):
+    """`field` is a field name or a dotted path (`address.has_cedex`). It is tested on the object that
+    holds it (here: `address`), so ok()/schema() work on that object and use the last segment."""
     model_config = ConfigDict(extra="forbid")
     field: str
     op: Literal["eq", "in", "filled"] = "eq"
     value: Any = None
 
+    @property
+    def path(self) -> tuple[str, ...]:
+        return tuple(self.field.split("."))
+
     def ok(self, data: dict) -> bool:
-        v = data.get(self.field)
+        v = data.get(self.path[-1])
         if self.op == "eq":
             return v == self.value
         if self.op == "in":
@@ -106,6 +112,7 @@ class Condition(BaseModel):
         return v not in (None, "", [], {})
 
     def schema(self) -> dict:
+        leaf = self.path[-1]
         match self.op:
             case "eq":
                 c = {"const": self.value}
@@ -113,15 +120,23 @@ class Condition(BaseModel):
                 c = {"enum": list(self.value)}
             case _:
                 c = {"not": {"enum": [None, "", [], {}]}}
-        return {"properties": {self.field: c}, "required": [self.field]}
+        return {"properties": {leaf: c}, "required": [leaf]}
 
 
 class RuleSpec(BaseModel):
-    """when ALL conditions hold -> show these fields / require these fields."""
+    """when ALL conditions hold -> show these fields / require these fields.
+
+    Fields are names or dotted paths. The conditions are evaluated on ONE object (their common parent,
+    `level`: () for the form itself, ("address",) for `address.has_cedex`); show/require sit at or
+    below that level. check_overlay enforces both."""
     model_config = ConfigDict(extra="forbid")
     when: list[Condition] = Field(min_length=1)
     show: list[str] = []
     require: list[str] = []
+
+    @property
+    def level(self) -> tuple[str, ...]:
+        return self.when[0].path[:-1]
 
     def ok(self, data: dict) -> bool:
         return all(c.ok(data) for c in self.when)
@@ -149,12 +164,44 @@ class FormOverlay(BaseModel):
 
 
 # --------------------------------------------------------------------------- #
+# Dotted paths: walk a model's JSON Schema through nested models and discriminated unions.
+# --------------------------------------------------------------------------- #
+def _deref(node: dict, defs: dict) -> dict:
+    while isinstance(node, dict) and "$ref" in node:
+        target = defs.get(node["$ref"].rsplit("/", 1)[-1], {})
+        node = {**target, **{k: v for k, v in node.items() if k != "$ref"}}
+    return node
+
+
+def object_schemas(prop: dict, defs: dict) -> list[dict]:
+    """Object schemas a property can hold: $ref resolved, Optional unwrapped, union branches expanded."""
+    node = _deref(_flatten_optional(_deref(prop, defs)), defs)
+    for key in ("oneOf", "anyOf"):
+        if key in node:
+            return [o for m in node[key] if m.get("type") != "null" for o in object_schemas(m, defs)]
+    if len(node.get("allOf", [])) == 1:
+        return object_schemas(node["allOf"][0], defs)
+    return [node] if "properties" in node else []
+
+
+def lookup(schema: dict, path: tuple[str, ...]) -> list[tuple[dict, bool]]:
+    """Every declaration of `path` as (property schema, required in code): one per union branch declaring it."""
+    defs = schema.get("$defs", {})
+    objs = [schema]
+    for seg in path[:-1]:
+        objs = [o for parent in objs if seg in parent.get("properties", {})
+                for o in object_schemas(parent["properties"][seg], defs)]
+    return [(o["properties"][path[-1]], path[-1] in o.get("required", []))
+            for o in objs if path[-1] in o.get("properties", {})]
+
+
+# --------------------------------------------------------------------------- #
 # Guard: an overlay may customise, never break or loosen the code's contract.
 # Call it when loading YAML at startup AND when an admin saves in the UI.
 # --------------------------------------------------------------------------- #
 def check_overlay(base: type[BaseModel], overlay: FormOverlay) -> list[str]:
     schema = base.model_json_schema()
-    props, required = schema["properties"], set(schema.get("required", []))
+    props = schema["properties"]
     errors: list[str] = []
 
     def known(name: str, where: str) -> bool:
@@ -163,29 +210,37 @@ def check_overlay(base: type[BaseModel], overlay: FormOverlay) -> list[str]:
             return False
         return True
 
+    def declared(name: str, where: str) -> list[tuple[dict, bool]]:
+        found = lookup(schema, tuple(name.split(".")))
+        if not found:
+            errors.append(f"{where}: unknown field {name!r}")
+        return found
+
     for name, fo in overlay.fields.items():
-        if not known(name, "fields"):
-            continue
-        prop = _flatten_optional(props[name])
-        kind = kind_of(prop)
-        if fo.widget and kind not in WIDGETS.get(fo.widget, set()):
-            errors.append(f"{name}: widget {fo.widget!r} can't render {kind} fields")
-        if fo.required is False and name in required:
-            errors.append(f"{name}: required in code, can't be made optional")
-        if fo.hidden and (name in required or fo.required):
-            errors.append(f"{name}: a required field can't be hidden")
-        if fo.choices is not None:
-            allowed = prop.get("enum") or prop.get("items", {}).get("enum")
-            if allowed is None:
-                errors.append(f"{name}: choices only apply to enum fields")
-            elif extra := set(fo.choices) - set(allowed):
-                errors.append(f"{name}: choices {sorted(extra)} not allowed by code")
-        lo = prop.get("minimum", prop.get("exclusiveMinimum"))
-        hi = prop.get("maximum", prop.get("exclusiveMaximum"))
-        if fo.min is not None and lo is not None and fo.min < lo:
-            errors.append(f"{name}: min {fo.min} is looser than code ({lo})")
-        if fo.max is not None and hi is not None and fo.max > hi:
-            errors.append(f"{name}: max {fo.max} is looser than code ({hi})")
+        found = declared(name, "fields")
+        # tighten-only must hold in EVERY branch declaring the field
+        for raw, in_code in found:
+            prop = _flatten_optional(raw)
+            kind = kind_of(prop)
+            if fo.widget and kind not in WIDGETS.get(fo.widget, set()):
+                errors.append(f"{name}: widget {fo.widget!r} can't render {kind} fields")
+            if fo.required is False and in_code:
+                errors.append(f"{name}: required in code, can't be made optional")
+            if fo.hidden and (in_code or fo.required):
+                errors.append(f"{name}: a required field can't be hidden")
+            if fo.choices is not None:
+                allowed = prop.get("enum") or prop.get("items", {}).get("enum")
+                if allowed is None:
+                    errors.append(f"{name}: choices only apply to enum fields")
+                elif extra := set(fo.choices) - set(allowed):
+                    errors.append(f"{name}: choices {sorted(extra)} not allowed by code")
+            lo = prop.get("minimum", prop.get("exclusiveMinimum"))
+            hi = prop.get("maximum", prop.get("exclusiveMaximum"))
+            if fo.min is not None and lo is not None and fo.min < lo:
+                errors.append(f"{name}: min {fo.min} is looser than code ({lo})")
+            if fo.max is not None and hi is not None and fo.max > hi:
+                errors.append(f"{name}: max {fo.max} is looser than code ({hi})")
+    errors[:] = list(dict.fromkeys(errors))
 
     for name in overlay.order or []:
         known(name, "order")
@@ -201,10 +256,17 @@ def check_overlay(base: type[BaseModel], overlay: FormOverlay) -> list[str]:
             if span is not None and span > row.columns:
                 errors.append(f"{name}: span {span} is wider than its row ({row.columns} columns)")
     for i, rule in enumerate(overlay.rules):
-        for c in rule.when:
-            known(c.field, f"rules[{i}].when")
+        ok = all([bool(declared(c.field, f"rules[{i}].when")) for c in rule.when])
+        ok &= all([bool(declared(n, f"rules[{i}]")) for n in rule.show + rule.require])
+        if not ok:
+            continue
+        if len({c.path[:-1] for c in rule.when}) > 1:
+            errors.append(f"rules[{i}]: conditions must test fields of one object level")
+            continue
         for name in rule.show + rule.require:
-            known(name, f"rules[{i}]")
+            if tuple(name.split("."))[:len(rule.level)] != rule.level or len(name.split(".")) <= len(rule.level):
+                where = ".".join(rule.level) or "the form"
+                errors.append(f"rules[{i}]: {name!r} is not inside {where} (where the conditions are tested)")
     return errors
 
 
@@ -232,6 +294,7 @@ class ResolvedForm(BaseModel):
     model: type[BaseModel]
     schema_: dict
     uischema: dict
+    rules: list[RuleSpec] = []      # the merged overlay's rules (exporters need which fields a rule requires)
 
 
 def validation_errors(exc: ValidationError, values: Any) -> list[dict]:
@@ -264,21 +327,142 @@ def _strip_none(tp):
     return tp
 
 
-def _rules_validator(rules: list[RuleSpec], defaults: dict[str, Any]):
+def required_error(*paths: tuple) -> ValidationError:
+    """A ValidationError with one "Required" line per path. Raised from a model validator it lands
+    at those paths (prefixed by the model's own location), e.g. ("address", "cedex")."""
+    return ValidationError.from_exception_data("Required", [
+        {"type": PydanticCustomError("conditional_required", "Required"), "loc": tuple(p), "input": None}
+        for p in paths])
+
+
+_EMPTY = (None, "", [], {})
+_MISSING = object()
+
+
+def _holder(root: BaseModel, path: tuple[str, ...]):
+    """The model instance holding the last segment of `path` (None when a parent is absent)."""
+    cur: Any = root
+    for seg in path[:-1]:
+        cur = getattr(cur, seg, None) if isinstance(cur, BaseModel) else None
+    return cur if isinstance(cur, BaseModel) else None
+
+
+def _rules_validator(rules: list[RuleSpec]):
+    """Rules on dotted paths. A rule's conditions are tested on the object at its level; hidden
+    (`show`) fields are reset to their default, required ones must be filled. Targets a branch does
+    not declare are ignored (dotted paths apply to whichever branch declares the field)."""
     def apply(self):
-        data = self.__dict__
-        missing = []
+        missing: list[tuple[str, ...]] = []
         for r in rules:
-            if not r.ok(data):
-                for f in r.show:           # hidden -> discard what was sent
-                    object.__setattr__(self, f, defaults[f]())
+            scope = _holder(self, (*r.level, ""))   # the object the conditions test
+            if scope is None:
                 continue
-            missing += [f for f in r.require if data.get(f) in (None, "", [], {})]
+            ok = r.ok(scope.__dict__)
+            for name in (r.require if ok else r.show):
+                path = tuple(name.split("."))
+                holder = _holder(self, path)
+                if holder is None or path[-1] not in type(holder).model_fields:
+                    continue
+                if ok:
+                    if getattr(holder, path[-1]) in _EMPTY:
+                        missing.append(path)
+                else:                      # hidden -> discard what was sent
+                    fi = type(holder).model_fields[path[-1]]
+                    object.__setattr__(holder, path[-1], fi.get_default(call_default_factory=True))
         if missing:
-            raise PydanticCustomError("conditional_required", "Required: {fields}",
-                                      {"fields": ", ".join(dict.fromkeys(missing))})
+            raise required_error(*dict.fromkeys(missing))
         return self
     return model_validator(mode="after")(apply)
+
+
+def _map_models(tp, fn):
+    """Rebuild an annotation with every Pydantic model in it replaced by fn(model)."""
+    origin = get_origin(tp)
+    if origin is Annotated:
+        inner, *meta = get_args(tp)
+        return Annotated[(_map_models(inner, fn), *meta)]
+    if origin in (Union, _types.UnionType):
+        return Union[tuple(_map_models(a, fn) for a in get_args(tp))]
+    if origin is list:
+        return list[_map_models(get_args(tp)[0], fn)]
+    if isinstance(tp, type) and issubclass(tp, BaseModel):
+        return fn(tp)
+    return tp
+
+
+def _tightens(fo: FieldOverlay) -> bool:
+    return not (fo.required is None and fo.choices is None and fo.min is None and fo.max is None)
+
+
+def _derive(model: type[BaseModel], entries: dict[tuple[str, ...], FieldOverlay], name: str,
+            prefix: tuple[str, ...] = ()) -> type[BaseModel]:
+    """`model` with the tightening overlays of `entries` (paths relative to it) applied; nested
+    models are derived the same way. Fields a model does not declare are skipped, so one path can
+    serve every union branch declaring it. Returns `model` itself when nothing applies."""
+    here = {p[0]: fo for p, fo in entries.items() if len(p) == 1 and _tightens(fo)}
+    below: dict[str, dict[tuple[str, ...], FieldOverlay]] = {}
+    for p, fo in entries.items():
+        if len(p) > 1:
+            below.setdefault(p[0], {})[p[1:]] = fo
+    overrides: dict[str, Any] = {}
+    for fname in [*here, *(k for k in below if k not in here)]:
+        if fname not in model.model_fields:
+            continue
+        fi = model.model_fields[fname]._copy()
+        ann = fi.annotation
+        if fname in below:
+            sub, at = below[fname], (*prefix, fname)
+            ann = _map_models(ann, lambda cls: _derive(cls, sub, f"{cls.__name__}__{'_'.join(at)}", at))
+        if fo := here.get(fname):
+            if fo.required:
+                ann = _strip_none(ann)
+                fi.default, fi.default_factory = PydanticUndefined, None
+            if fo.choices is not None:
+                inner = Literal[tuple(fo.choices)]
+                ann = list[inner] if get_origin(_strip_none(ann)) is list else inner
+                if not fo.required and fi.is_required() is False:
+                    ann = ann | None if fi.default is None else ann
+            constraints = {k: int(v) if float(v).is_integer() else v
+                           for k, v in (("ge", fo.min), ("le", fo.max)) if v is not None}
+            if constraints:
+                ann = Annotated[ann, Field(**constraints)]
+        if ann is fi.annotation and fname not in here:
+            continue
+        fi.annotation = ann
+        overrides[fname] = (ann, fi)
+    if not overrides:
+        return model
+    return create_model(name, __base__=model, **overrides)
+
+
+def _scope(path: tuple[str, ...]) -> str:
+    return "#" + "".join(f"/properties/{s}" for s in path)
+
+
+def _wrap(level: tuple[str, ...], inner: dict) -> dict:
+    """`inner` (a schema for the object at `level`) as a schema for the form: each step must be an object."""
+    for seg in reversed(level):
+        inner = {"properties": {seg: {"type": "object", **inner}}, "required": [seg]}
+    return inner
+
+
+def _require_schema(rel: list[tuple[str, ...]], code: dict, level: tuple[str, ...]) -> dict:
+    """`then` part: the paths (relative to `level`) must be present; arrays need an item."""
+    out: dict = {}
+    sub: dict[str, list[tuple[str, ...]]] = {}
+    for p in rel:
+        if len(p) == 1:
+            out.setdefault("required", []).append(p[0])
+            found = lookup(code, (*level, *p))
+            if found and _flatten_optional(found[0][0]).get("type") == "array":
+                out.setdefault("properties", {})[p[0]] = {"minItems": 1}
+        else:
+            sub.setdefault(p[0], []).append(p[1:])
+    for seg, paths in sub.items():
+        inner = _require_schema(paths, code, (*level, seg))
+        out.setdefault("properties", {})[seg] = {"type": "object", **inner}
+        out.setdefault("required", []).append(seg)
+    return out
 
 
 def resolve(base: type[BaseModel], overlay: FormOverlay, name: str = "") -> ResolvedForm:
@@ -286,37 +470,11 @@ def resolve(base: type[BaseModel], overlay: FormOverlay, name: str = "") -> Reso
         raise ValueError(f"Invalid overlay for {base.__name__}: {errors}")
 
     # ---- 1. validation model -------------------------------------------- #
-    overrides: dict[str, Any] = {}
-    for fname, fo in overlay.fields.items():
-        if fo.required is None and fo.choices is None and fo.min is None and fo.max is None:
-            continue
-        fi = base.model_fields[fname]._copy()
-        ann = fi.annotation
-        if fo.required:
-            ann = _strip_none(ann)
-            fi.default, fi.default_factory = PydanticUndefined, None
-        if fo.choices is not None:
-            inner = Literal[tuple(fo.choices)]
-            ann = list[inner] if get_origin(_strip_none(ann)) is list else inner
-            if not fo.required and fi.is_required() is False:
-                ann = ann | None if fi.default is None else ann
-        constraints = {k: int(v) if float(v).is_integer() else v
-                       for k, v in (("ge", fo.min), ("le", fo.max)) if v is not None}
-        if constraints:
-            ann = Annotated[ann, Field(**constraints)]
-        fi.annotation = ann
-        overrides[fname] = (ann, fi)
-
-    validators = {}
+    entries = {tuple(k.split(".")): fo for k, fo in overlay.fields.items()}
+    model = _derive(base, entries, f"{base.__name__}__{name or 'custom'}")
     if overlay.rules:
-        defaults = {f: (lambda fi=base.model_fields[f]: fi.get_default(call_default_factory=True))
-                    for r in overlay.rules for f in r.show}
-        validators["_overlay_rules"] = _rules_validator(overlay.rules, defaults)
-
-    model = base
-    if overrides or validators:
-        model = create_model(f"{base.__name__}__{name or 'custom'}", __base__=base,
-                             __validators__=validators, **overrides)
+        model = create_model(f"{base.__name__}__{name or 'custom'}", __base__=model,
+                             __validators__={"_overlay_rules": _rules_validator(overlay.rules)})
 
     # ---- 2. UI spec, derived from the SAME model -------------------------- #
     schema = model.model_json_schema()
@@ -327,11 +485,9 @@ def resolve(base: type[BaseModel], overlay: FormOverlay, name: str = "") -> Reso
     conds = []
     for r in overlay.rules:
         if r.require:
-            then: dict = {"required": r.require}
-            arrays = {f: {"minItems": 1} for f in r.require if props[f].get("type") == "array"}
-            if arrays:
-                then["properties"] = arrays
-            conds.append({"if": r.schema(), "then": then})
+            rel = [tuple(f.split("."))[len(r.level):] for f in r.require]
+            conds.append({"if": _wrap(r.level, r.schema()),
+                          "then": _wrap(r.level, _require_schema(rel, schema, r.level))})
     if conds:
         schema["allOf"] = conds
 
@@ -353,13 +509,35 @@ def resolve(base: type[BaseModel], overlay: FormOverlay, name: str = "") -> Reso
                 options[key] = val
         control["options"] = options
         if fname in shown_when:
-            control["rule"] = {"effect": "SHOW",
-                               "condition": {"scope": "#", "schema": shown_when[fname].schema()}}
+            control["rule"] = _show_rule(shown_when[fname])
         controls[fname] = control
+
+    # nested fields: customised ones and rule targets, as Controls in the parent control's `detail`
+    nested: dict[str, list[dict]] = {}
+    for key in dict.fromkeys([*(k for k in overlay.fields if "." in k), *(f for f in shown_when if "." in f)]):
+        path = tuple(key.split("."))
+        if path[0] not in controls:
+            continue
+        fo = overlay.fields.get(key, FieldOverlay())
+        nc: dict = {"type": "Control", "scope": _scope(path)}
+        if fo.label:
+            nc["label"] = fo.label
+        nopts = {k: v for k, v in (("widget", fo.widget), ("help", fo.help), ("placeholder", fo.placeholder),
+                                   ("hidden", True if fo.hidden else None)) if v is not None}
+        nc["options"] = nopts
+        if key in shown_when:
+            nc["rule"] = _show_rule(shown_when[key])
+        nested.setdefault(path[0], []).append(nc)
+    for top, elements in nested.items():
+        controls[top]["options"]["detail"] = {"type": "VerticalLayout", "elements": elements}
 
     elements = _layout_elements(overlay, controls)
     return ResolvedForm(model=model, schema_=schema,
-                        uischema={"type": "VerticalLayout", "elements": elements})
+                        uischema={"type": "VerticalLayout", "elements": elements}, rules=overlay.rules)
+
+
+def _show_rule(r: RuleSpec) -> dict:
+    return {"effect": "SHOW", "condition": {"scope": _scope(r.level), "schema": r.schema()}}
 
 
 def _layout_elements(overlay: FormOverlay, controls: dict[str, dict]) -> list[dict]:

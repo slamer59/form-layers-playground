@@ -58,6 +58,78 @@ def _union_ui(prop: dict, defs: dict) -> dict:
     return out
 
 
+def _inline(node: Any, defs: dict, chain: tuple[str, ...] = ()) -> Any:
+    """Deep copy with every $ref replaced by its definition (a ref already being expanded is kept)."""
+    if isinstance(node, list):
+        return [_inline(v, defs, chain) for v in node]
+    if not isinstance(node, dict):
+        return node
+    if "$ref" in node:
+        name = node["$ref"].rsplit("/", 1)[-1]
+        if name in chain or name not in defs:
+            return copy.deepcopy(node)
+        node = {**defs[name], **{k: v for k, v in node.items() if k != "$ref"}}
+        chain = (*chain, name)
+    return {k: _inline(v, defs, chain) for k, v in node.items()}
+
+
+def _objects(node: dict) -> list[dict]:
+    """Object schemas (with properties) of an inlined property: union branches expanded, null dropped."""
+    for key in ("oneOf", "anyOf"):
+        if key in node:
+            return [o for m in node[key] if m.get("type") != "null" for o in _objects(m)]
+    if len(node.get("allOf", [])) == 1 and "properties" not in node:
+        return _objects(node["allOf"][0])
+    return [node] if "properties" in node else []
+
+
+def _nested(props: dict, name: str, detail: list[dict], defs: dict, resolved: ResolvedForm,
+            ui: dict[str, Any]) -> None:
+    """Apply the nested Controls of top-level field `name`: titles/widgets into the uiSchema, hidden
+    fields dropped, SHOW rules moved into if/then INSIDE each object (union branch) declaring the field.
+    The union (or plain $ref) is inlined first so `address` and `billing_address` don't share branches."""
+    props[name] = _inline(props[name], defs)
+    for el in detail:
+        path = tuple(p for p in el["scope"].split("/") if p not in ("#", "properties"))
+        leaf, opts = path[-1], el.get("options", {})
+        entry: dict[str, Any] = {}
+        if widget := RJSF_WIDGETS.get(opts.get("widget")):
+            entry["ui:widget"] = widget
+        if el.get("label"):
+            entry["ui:title"] = el["label"]
+        if opts.get("help"):
+            entry["ui:help"] = opts["help"]
+        if opts.get("placeholder"):
+            entry["ui:placeholder"] = opts["placeholder"]
+        if entry:
+            node = ui
+            for seg in path[1:-1]:
+                node = node.setdefault(seg, {})
+            node.setdefault(leaf, {}).update(entry)
+
+        holders = _objects(props[name])
+        for seg in path[1:-1]:
+            holders = [o for h in holders if seg in h["properties"] for o in _objects(h["properties"][seg])]
+        holders = [h for h in holders if leaf in h["properties"]]
+        rule = el.get("rule")
+        for h in holders:
+            if opts.get("hidden"):
+                del h["properties"][leaf]
+                h["required"] = [r for r in h.get("required", []) if r != leaf]
+                continue
+            if rule and rule.get("effect") == "SHOW" and rule["condition"]["scope"] == "#" + "".join(
+                    f"/properties/{s}" for s in path[:-1]):
+                then: dict[str, Any] = {"properties": {leaf: h["properties"].pop(leaf)}}
+                key = ".".join(path)
+                if any(key in r.require for r in resolved.rules):
+                    then["required"] = [leaf]
+                h["required"] = [r for r in h.get("required", []) if r != leaf]
+                h.setdefault("allOf", []).append({"if": rule["condition"]["schema"], "then": then})
+        for h in holders:
+            if not h.get("required"):
+                h.pop("required", None)
+
+
 def to_rjsf(resolved: ResolvedForm) -> dict:
     unions = {n: p for n, p in resolved.schema_["properties"].items()
               if "oneOf" in p and "discriminator" in p}
@@ -108,6 +180,8 @@ def to_rjsf(resolved: ResolvedForm) -> dict:
             prop["uniqueItems"] = True
         if name in unions:
             entry.update(_union_ui(unions[name], defs))
+        if detail := opts.get("detail"):
+            _nested(props, name, detail["elements"], defs, resolved, entry)
         if entry:
             ui[name] = entry
 

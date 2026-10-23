@@ -78,6 +78,26 @@
             "minLength": 1,
             "title": "City",
             "type": "string"
+          },
+          "has_cedex": {
+            "default": false,
+            "title": "Business address (CEDEX)",
+            "type": "boolean"
+          },
+          "cedex": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "CEDEX",
+            "x-ui": {
+              "placeholder": "CEDEX 09"
+            }
           }
         },
         "required": [
@@ -138,6 +158,26 @@
             "type": "string",
             "x-ui": {
               "placeholder": "150-0002"
+            }
+          },
+          "building": {
+            "default": false,
+            "title": "Building or apartment block",
+            "type": "boolean"
+          },
+          "building_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Building name",
+            "x-ui": {
+              "placeholder": "Hikari Heights"
             }
           }
         },
@@ -208,6 +248,26 @@
             "x-ui": {
               "placeholder": "78701 or 78701-1234"
             }
+          },
+          "apartment": {
+            "default": false,
+            "title": "Apartment or suite",
+            "type": "boolean"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Unit",
+            "x-ui": {
+              "placeholder": "Apt 4B"
+            }
           }
         },
         "required": [
@@ -269,14 +329,263 @@
           }
         ],
         "title": "Address"
+      },
+      "ship_to_other": {
+        "default": false,
+        "title": "Ship to a different address",
+        "type": "boolean"
+      },
+      "billing_address": {
+        "default": null,
+        "title": "Billing address",
+        "discriminator": {
+          "mapping": {
+            "DE": "#/$defs/DeAddress",
+            "FR": "#/$defs/FrAddress",
+            "JP": "#/$defs/JpAddress",
+            "US": "#/$defs/UsAddress"
+          },
+          "propertyName": "country"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/$defs/FrAddress"
+          },
+          {
+            "$ref": "#/$defs/DeAddress"
+          },
+          {
+            "$ref": "#/$defs/UsAddress"
+          },
+          {
+            "$ref": "#/$defs/JpAddress"
+          }
+        ]
       }
     },
     "required": [
       "name",
       "address"
     ],
-    "title": "AddressBook",
-    "type": "object"
+    "title": "AddressBook__acme",
+    "type": "object",
+    "allOf": [
+      {
+        "if": {
+          "properties": {
+            "address": {
+              "type": "object",
+              "properties": {
+                "has_cedex": {
+                  "const": true
+                }
+              },
+              "required": [
+                "has_cedex"
+              ]
+            }
+          },
+          "required": [
+            "address"
+          ]
+        },
+        "then": {
+          "properties": {
+            "address": {
+              "type": "object",
+              "required": [
+                "cedex"
+              ]
+            }
+          },
+          "required": [
+            "address"
+          ]
+        }
+      },
+      {
+        "if": {
+          "properties": {
+            "address": {
+              "type": "object",
+              "properties": {
+                "apartment": {
+                  "const": true
+                }
+              },
+              "required": [
+                "apartment"
+              ]
+            }
+          },
+          "required": [
+            "address"
+          ]
+        },
+        "then": {
+          "properties": {
+            "address": {
+              "type": "object",
+              "required": [
+                "unit"
+              ]
+            }
+          },
+          "required": [
+            "address"
+          ]
+        }
+      },
+      {
+        "if": {
+          "properties": {
+            "address": {
+              "type": "object",
+              "properties": {
+                "building": {
+                  "const": true
+                }
+              },
+              "required": [
+                "building"
+              ]
+            }
+          },
+          "required": [
+            "address"
+          ]
+        },
+        "then": {
+          "properties": {
+            "address": {
+              "type": "object",
+              "required": [
+                "building_name"
+              ]
+            }
+          },
+          "required": [
+            "address"
+          ]
+        }
+      },
+      {
+        "if": {
+          "properties": {
+            "ship_to_other": {
+              "const": true
+            }
+          },
+          "required": [
+            "ship_to_other"
+          ]
+        },
+        "then": {
+          "required": [
+            "billing_address"
+          ]
+        }
+      },
+      {
+        "if": {
+          "properties": {
+            "billing_address": {
+              "type": "object",
+              "properties": {
+                "has_cedex": {
+                  "const": true
+                }
+              },
+              "required": [
+                "has_cedex"
+              ]
+            }
+          },
+          "required": [
+            "billing_address"
+          ]
+        },
+        "then": {
+          "properties": {
+            "billing_address": {
+              "type": "object",
+              "required": [
+                "cedex"
+              ]
+            }
+          },
+          "required": [
+            "billing_address"
+          ]
+        }
+      },
+      {
+        "if": {
+          "properties": {
+            "billing_address": {
+              "type": "object",
+              "properties": {
+                "apartment": {
+                  "const": true
+                }
+              },
+              "required": [
+                "apartment"
+              ]
+            }
+          },
+          "required": [
+            "billing_address"
+          ]
+        },
+        "then": {
+          "properties": {
+            "billing_address": {
+              "type": "object",
+              "required": [
+                "unit"
+              ]
+            }
+          },
+          "required": [
+            "billing_address"
+          ]
+        }
+      },
+      {
+        "if": {
+          "properties": {
+            "billing_address": {
+              "type": "object",
+              "properties": {
+                "building": {
+                  "const": true
+                }
+              },
+              "required": [
+                "building"
+              ]
+            }
+          },
+          "required": [
+            "billing_address"
+          ]
+        },
+        "then": {
+          "properties": {
+            "billing_address": {
+              "type": "object",
+              "required": [
+                "building_name"
+              ]
+            }
+          },
+          "required": [
+            "billing_address"
+          ]
+        }
+      }
+    ]
   },
   "uischema": {
     "type": "VerticalLayout",
@@ -296,7 +605,79 @@
             "scope": "#/properties/address",
             "label": "Delivery address",
             "options": {
-              "widget": "select"
+              "widget": "select",
+              "detail": {
+                "type": "VerticalLayout",
+                "elements": [
+                  {
+                    "type": "Control",
+                    "scope": "#/properties/address/properties/cedex",
+                    "label": "CEDEX code",
+                    "options": {
+                      "help": "Business mail routing code, e.g. CEDEX 09"
+                    },
+                    "rule": {
+                      "effect": "SHOW",
+                      "condition": {
+                        "scope": "#/properties/address",
+                        "schema": {
+                          "properties": {
+                            "has_cedex": {
+                              "const": true
+                            }
+                          },
+                          "required": [
+                            "has_cedex"
+                          ]
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "type": "Control",
+                    "scope": "#/properties/address/properties/unit",
+                    "label": "Apartment / suite number",
+                    "options": {},
+                    "rule": {
+                      "effect": "SHOW",
+                      "condition": {
+                        "scope": "#/properties/address",
+                        "schema": {
+                          "properties": {
+                            "apartment": {
+                              "const": true
+                            }
+                          },
+                          "required": [
+                            "apartment"
+                          ]
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "type": "Control",
+                    "scope": "#/properties/address/properties/building_name",
+                    "options": {},
+                    "rule": {
+                      "effect": "SHOW",
+                      "condition": {
+                        "scope": "#/properties/address",
+                        "schema": {
+                          "properties": {
+                            "building": {
+                              "const": true
+                            }
+                          },
+                          "required": [
+                            "building"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
             }
           }
         ],
@@ -305,6 +686,126 @@
           "spans": [
             1,
             2
+          ]
+        }
+      },
+      {
+        "type": "HorizontalLayout",
+        "elements": [
+          {
+            "type": "Control",
+            "scope": "#/properties/ship_to_other",
+            "options": {
+              "widget": "checkbox"
+            }
+          }
+        ],
+        "options": {
+          "columns": 1,
+          "spans": [
+            1
+          ]
+        }
+      },
+      {
+        "type": "HorizontalLayout",
+        "elements": [
+          {
+            "type": "Control",
+            "scope": "#/properties/billing_address",
+            "options": {
+              "widget": "select",
+              "detail": {
+                "type": "VerticalLayout",
+                "elements": [
+                  {
+                    "type": "Control",
+                    "scope": "#/properties/billing_address/properties/cedex",
+                    "options": {},
+                    "rule": {
+                      "effect": "SHOW",
+                      "condition": {
+                        "scope": "#/properties/billing_address",
+                        "schema": {
+                          "properties": {
+                            "has_cedex": {
+                              "const": true
+                            }
+                          },
+                          "required": [
+                            "has_cedex"
+                          ]
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "type": "Control",
+                    "scope": "#/properties/billing_address/properties/unit",
+                    "options": {},
+                    "rule": {
+                      "effect": "SHOW",
+                      "condition": {
+                        "scope": "#/properties/billing_address",
+                        "schema": {
+                          "properties": {
+                            "apartment": {
+                              "const": true
+                            }
+                          },
+                          "required": [
+                            "apartment"
+                          ]
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "type": "Control",
+                    "scope": "#/properties/billing_address/properties/building_name",
+                    "options": {},
+                    "rule": {
+                      "effect": "SHOW",
+                      "condition": {
+                        "scope": "#/properties/billing_address",
+                        "schema": {
+                          "properties": {
+                            "building": {
+                              "const": true
+                            }
+                          },
+                          "required": [
+                            "building"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            "rule": {
+              "effect": "SHOW",
+              "condition": {
+                "scope": "#",
+                "schema": {
+                  "properties": {
+                    "ship_to_other": {
+                      "const": true
+                    }
+                  },
+                  "required": [
+                    "ship_to_other"
+                  ]
+                }
+              }
+            }
+          }
+        ],
+        "options": {
+          "columns": 1,
+          "spans": [
+            1
           ]
         }
       }
@@ -390,6 +891,25 @@
               "minLength": 1,
               "title": "City",
               "type": "string"
+            },
+            "has_cedex": {
+              "default": false,
+              "title": "Business address (CEDEX)",
+              "type": "boolean"
+            },
+            "cedex": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "CEDEX",
+              "x-ui": {
+                "placeholder": "CEDEX 09"
+              }
             }
           },
           "required": [
@@ -450,6 +970,25 @@
               "type": "string",
               "x-ui": {
                 "placeholder": "150-0002"
+              }
+            },
+            "building": {
+              "default": false,
+              "title": "Building or apartment block",
+              "type": "boolean"
+            },
+            "building_name": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Building name",
+              "x-ui": {
+                "placeholder": "Hikari Heights"
               }
             }
           },
@@ -520,6 +1059,25 @@
               "x-ui": {
                 "placeholder": "78701 or 78701-1234"
               }
+            },
+            "apartment": {
+              "default": false,
+              "title": "Apartment or suite",
+              "type": "boolean"
+            },
+            "unit": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Unit",
+              "x-ui": {
+                "placeholder": "Apt 4B"
+              }
             }
           },
           "required": [
@@ -559,27 +1117,976 @@
         "address": {
           "oneOf": [
             {
-              "$ref": "#/$defs/FrAddress"
+              "properties": {
+                "country": {
+                  "const": "FR",
+                  "title": "Country",
+                  "type": "string"
+                },
+                "street": {
+                  "minLength": 1,
+                  "title": "Street",
+                  "type": "string",
+                  "x-ui": {
+                    "placeholder": "12 rue de Rivoli"
+                  }
+                },
+                "postal_code": {
+                  "pattern": "^\\d{5}$",
+                  "title": "Postal code",
+                  "type": "string",
+                  "x-ui": {
+                    "placeholder": "75001",
+                    "span": 1
+                  }
+                },
+                "city": {
+                  "minLength": 1,
+                  "title": "City",
+                  "type": "string"
+                },
+                "has_cedex": {
+                  "default": false,
+                  "title": "Business address (CEDEX)",
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "country",
+                "street",
+                "postal_code",
+                "city"
+              ],
+              "title": "France",
+              "type": "object",
+              "x-ui": {
+                "layout": [
+                  {
+                    "columns": 2,
+                    "fields": [
+                      "postal_code",
+                      "city"
+                    ]
+                  }
+                ]
+              },
+              "allOf": [
+                {
+                  "if": {
+                    "properties": {
+                      "has_cedex": {
+                        "const": true
+                      }
+                    },
+                    "required": [
+                      "has_cedex"
+                    ]
+                  },
+                  "then": {
+                    "properties": {
+                      "cedex": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "default": null,
+                        "title": "CEDEX",
+                        "x-ui": {
+                          "placeholder": "CEDEX 09"
+                        }
+                      }
+                    },
+                    "required": [
+                      "cedex"
+                    ]
+                  }
+                }
+              ]
             },
             {
-              "$ref": "#/$defs/DeAddress"
+              "properties": {
+                "country": {
+                  "const": "DE",
+                  "title": "Country",
+                  "type": "string"
+                },
+                "street": {
+                  "minLength": 1,
+                  "title": "Street and number",
+                  "type": "string"
+                },
+                "postal_code": {
+                  "pattern": "^\\d{5}$",
+                  "title": "Postleitzahl",
+                  "type": "string",
+                  "x-ui": {
+                    "placeholder": "10115"
+                  }
+                },
+                "city": {
+                  "minLength": 1,
+                  "title": "City",
+                  "type": "string",
+                  "x-ui": {
+                    "span": 2
+                  }
+                }
+              },
+              "required": [
+                "country",
+                "street",
+                "postal_code",
+                "city"
+              ],
+              "title": "Germany",
+              "type": "object",
+              "x-ui": {
+                "layout": [
+                  {
+                    "columns": 3,
+                    "fields": [
+                      "postal_code",
+                      "city"
+                    ]
+                  }
+                ]
+              }
             },
             {
-              "$ref": "#/$defs/UsAddress"
+              "properties": {
+                "country": {
+                  "const": "US",
+                  "title": "Country",
+                  "type": "string"
+                },
+                "street": {
+                  "minLength": 1,
+                  "title": "Street address",
+                  "type": "string"
+                },
+                "city": {
+                  "minLength": 1,
+                  "title": "City",
+                  "type": "string"
+                },
+                "state": {
+                  "enum": [
+                    "CA",
+                    "NY",
+                    "TX",
+                    "WA",
+                    "FL",
+                    "IL"
+                  ],
+                  "title": "State",
+                  "type": "string",
+                  "x-ui": {
+                    "widget": "select"
+                  }
+                },
+                "zip": {
+                  "pattern": "^\\d{5}(-\\d{4})?$",
+                  "title": "ZIP code",
+                  "type": "string",
+                  "x-ui": {
+                    "placeholder": "78701 or 78701-1234"
+                  }
+                },
+                "apartment": {
+                  "default": false,
+                  "title": "Apartment or suite",
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "country",
+                "street",
+                "city",
+                "state",
+                "zip"
+              ],
+              "title": "United States",
+              "type": "object",
+              "x-ui": {
+                "layout": [
+                  {
+                    "columns": 2,
+                    "fields": [
+                      "city",
+                      "state"
+                    ]
+                  },
+                  {
+                    "columns": 2,
+                    "fields": [
+                      "zip"
+                    ]
+                  }
+                ]
+              },
+              "allOf": [
+                {
+                  "if": {
+                    "properties": {
+                      "apartment": {
+                        "const": true
+                      }
+                    },
+                    "required": [
+                      "apartment"
+                    ]
+                  },
+                  "then": {
+                    "properties": {
+                      "unit": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "default": null,
+                        "title": "Unit",
+                        "x-ui": {
+                          "placeholder": "Apt 4B"
+                        }
+                      }
+                    },
+                    "required": [
+                      "unit"
+                    ]
+                  }
+                }
+              ]
             },
             {
-              "$ref": "#/$defs/JpAddress"
+              "properties": {
+                "country": {
+                  "const": "JP",
+                  "title": "Country",
+                  "type": "string"
+                },
+                "prefecture": {
+                  "enum": [
+                    "Tokyo",
+                    "Osaka",
+                    "Kyoto",
+                    "Hokkaido",
+                    "Fukuoka",
+                    "Aichi"
+                  ],
+                  "title": "Prefecture",
+                  "type": "string",
+                  "x-ui": {
+                    "widget": "select"
+                  }
+                },
+                "city": {
+                  "minLength": 1,
+                  "title": "City",
+                  "type": "string"
+                },
+                "street": {
+                  "minLength": 1,
+                  "title": "Street",
+                  "type": "string"
+                },
+                "postal_code": {
+                  "pattern": "^\\d{3}-\\d{4}$",
+                  "title": "Postal code",
+                  "type": "string",
+                  "x-ui": {
+                    "placeholder": "150-0002"
+                  }
+                },
+                "building": {
+                  "default": false,
+                  "title": "Building or apartment block",
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "country",
+                "prefecture",
+                "city",
+                "street",
+                "postal_code"
+              ],
+              "title": "Japan",
+              "type": "object",
+              "x-ui": {
+                "layout": [
+                  {
+                    "columns": 2,
+                    "fields": [
+                      "postal_code",
+                      "prefecture"
+                    ]
+                  },
+                  {
+                    "columns": 2,
+                    "fields": [
+                      "city",
+                      "street"
+                    ]
+                  }
+                ]
+              },
+              "allOf": [
+                {
+                  "if": {
+                    "properties": {
+                      "building": {
+                        "const": true
+                      }
+                    },
+                    "required": [
+                      "building"
+                    ]
+                  },
+                  "then": {
+                    "properties": {
+                      "building_name": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "default": null,
+                        "title": "Building name",
+                        "x-ui": {
+                          "placeholder": "Hikari Heights"
+                        }
+                      }
+                    },
+                    "required": [
+                      "building_name"
+                    ]
+                  }
+                }
+              ]
             }
           ],
           "title": "Address"
+        },
+        "ship_to_other": {
+          "default": false,
+          "title": "Ship to a different address",
+          "type": "boolean"
         }
       },
       "required": [
         "name",
         "address"
       ],
-      "title": "AddressBook",
-      "type": "object"
+      "title": "AddressBook__acme",
+      "type": "object",
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "address": {
+                "type": "object",
+                "properties": {
+                  "has_cedex": {
+                    "const": true
+                  }
+                },
+                "required": [
+                  "has_cedex"
+                ]
+              }
+            },
+            "required": [
+              "address"
+            ]
+          },
+          "then": {
+            "properties": {
+              "address": {
+                "type": "object",
+                "required": [
+                  "cedex"
+                ]
+              }
+            },
+            "required": [
+              "address"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "address": {
+                "type": "object",
+                "properties": {
+                  "apartment": {
+                    "const": true
+                  }
+                },
+                "required": [
+                  "apartment"
+                ]
+              }
+            },
+            "required": [
+              "address"
+            ]
+          },
+          "then": {
+            "properties": {
+              "address": {
+                "type": "object",
+                "required": [
+                  "unit"
+                ]
+              }
+            },
+            "required": [
+              "address"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "address": {
+                "type": "object",
+                "properties": {
+                  "building": {
+                    "const": true
+                  }
+                },
+                "required": [
+                  "building"
+                ]
+              }
+            },
+            "required": [
+              "address"
+            ]
+          },
+          "then": {
+            "properties": {
+              "address": {
+                "type": "object",
+                "required": [
+                  "building_name"
+                ]
+              }
+            },
+            "required": [
+              "address"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "ship_to_other": {
+                "const": true
+              }
+            },
+            "required": [
+              "ship_to_other"
+            ]
+          },
+          "then": {
+            "required": [
+              "billing_address"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "billing_address": {
+                "type": "object",
+                "properties": {
+                  "has_cedex": {
+                    "const": true
+                  }
+                },
+                "required": [
+                  "has_cedex"
+                ]
+              }
+            },
+            "required": [
+              "billing_address"
+            ]
+          },
+          "then": {
+            "properties": {
+              "billing_address": {
+                "type": "object",
+                "required": [
+                  "cedex"
+                ]
+              }
+            },
+            "required": [
+              "billing_address"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "billing_address": {
+                "type": "object",
+                "properties": {
+                  "apartment": {
+                    "const": true
+                  }
+                },
+                "required": [
+                  "apartment"
+                ]
+              }
+            },
+            "required": [
+              "billing_address"
+            ]
+          },
+          "then": {
+            "properties": {
+              "billing_address": {
+                "type": "object",
+                "required": [
+                  "unit"
+                ]
+              }
+            },
+            "required": [
+              "billing_address"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "billing_address": {
+                "type": "object",
+                "properties": {
+                  "building": {
+                    "const": true
+                  }
+                },
+                "required": [
+                  "building"
+                ]
+              }
+            },
+            "required": [
+              "billing_address"
+            ]
+          },
+          "then": {
+            "properties": {
+              "billing_address": {
+                "type": "object",
+                "required": [
+                  "building_name"
+                ]
+              }
+            },
+            "required": [
+              "billing_address"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "ship_to_other": {
+                "const": true
+              }
+            },
+            "required": [
+              "ship_to_other"
+            ]
+          },
+          "then": {
+            "properties": {
+              "billing_address": {
+                "title": "Billing address",
+                "oneOf": [
+                  {
+                    "properties": {
+                      "country": {
+                        "const": "FR",
+                        "title": "Country",
+                        "type": "string"
+                      },
+                      "street": {
+                        "minLength": 1,
+                        "title": "Street",
+                        "type": "string",
+                        "x-ui": {
+                          "placeholder": "12 rue de Rivoli"
+                        }
+                      },
+                      "postal_code": {
+                        "pattern": "^\\d{5}$",
+                        "title": "Postal code",
+                        "type": "string",
+                        "x-ui": {
+                          "placeholder": "75001",
+                          "span": 1
+                        }
+                      },
+                      "city": {
+                        "minLength": 1,
+                        "title": "City",
+                        "type": "string"
+                      },
+                      "has_cedex": {
+                        "default": false,
+                        "title": "Business address (CEDEX)",
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "country",
+                      "street",
+                      "postal_code",
+                      "city"
+                    ],
+                    "title": "France",
+                    "type": "object",
+                    "x-ui": {
+                      "layout": [
+                        {
+                          "columns": 2,
+                          "fields": [
+                            "postal_code",
+                            "city"
+                          ]
+                        }
+                      ]
+                    },
+                    "allOf": [
+                      {
+                        "if": {
+                          "properties": {
+                            "has_cedex": {
+                              "const": true
+                            }
+                          },
+                          "required": [
+                            "has_cedex"
+                          ]
+                        },
+                        "then": {
+                          "properties": {
+                            "cedex": {
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "default": null,
+                              "title": "CEDEX",
+                              "x-ui": {
+                                "placeholder": "CEDEX 09"
+                              }
+                            }
+                          },
+                          "required": [
+                            "cedex"
+                          ]
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "properties": {
+                      "country": {
+                        "const": "DE",
+                        "title": "Country",
+                        "type": "string"
+                      },
+                      "street": {
+                        "minLength": 1,
+                        "title": "Street and number",
+                        "type": "string"
+                      },
+                      "postal_code": {
+                        "pattern": "^\\d{5}$",
+                        "title": "Postleitzahl",
+                        "type": "string",
+                        "x-ui": {
+                          "placeholder": "10115"
+                        }
+                      },
+                      "city": {
+                        "minLength": 1,
+                        "title": "City",
+                        "type": "string",
+                        "x-ui": {
+                          "span": 2
+                        }
+                      }
+                    },
+                    "required": [
+                      "country",
+                      "street",
+                      "postal_code",
+                      "city"
+                    ],
+                    "title": "Germany",
+                    "type": "object",
+                    "x-ui": {
+                      "layout": [
+                        {
+                          "columns": 3,
+                          "fields": [
+                            "postal_code",
+                            "city"
+                          ]
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "properties": {
+                      "country": {
+                        "const": "US",
+                        "title": "Country",
+                        "type": "string"
+                      },
+                      "street": {
+                        "minLength": 1,
+                        "title": "Street address",
+                        "type": "string"
+                      },
+                      "city": {
+                        "minLength": 1,
+                        "title": "City",
+                        "type": "string"
+                      },
+                      "state": {
+                        "enum": [
+                          "CA",
+                          "NY",
+                          "TX",
+                          "WA",
+                          "FL",
+                          "IL"
+                        ],
+                        "title": "State",
+                        "type": "string",
+                        "x-ui": {
+                          "widget": "select"
+                        }
+                      },
+                      "zip": {
+                        "pattern": "^\\d{5}(-\\d{4})?$",
+                        "title": "ZIP code",
+                        "type": "string",
+                        "x-ui": {
+                          "placeholder": "78701 or 78701-1234"
+                        }
+                      },
+                      "apartment": {
+                        "default": false,
+                        "title": "Apartment or suite",
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "country",
+                      "street",
+                      "city",
+                      "state",
+                      "zip"
+                    ],
+                    "title": "United States",
+                    "type": "object",
+                    "x-ui": {
+                      "layout": [
+                        {
+                          "columns": 2,
+                          "fields": [
+                            "city",
+                            "state"
+                          ]
+                        },
+                        {
+                          "columns": 2,
+                          "fields": [
+                            "zip"
+                          ]
+                        }
+                      ]
+                    },
+                    "allOf": [
+                      {
+                        "if": {
+                          "properties": {
+                            "apartment": {
+                              "const": true
+                            }
+                          },
+                          "required": [
+                            "apartment"
+                          ]
+                        },
+                        "then": {
+                          "properties": {
+                            "unit": {
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "default": null,
+                              "title": "Unit",
+                              "x-ui": {
+                                "placeholder": "Apt 4B"
+                              }
+                            }
+                          },
+                          "required": [
+                            "unit"
+                          ]
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "properties": {
+                      "country": {
+                        "const": "JP",
+                        "title": "Country",
+                        "type": "string"
+                      },
+                      "prefecture": {
+                        "enum": [
+                          "Tokyo",
+                          "Osaka",
+                          "Kyoto",
+                          "Hokkaido",
+                          "Fukuoka",
+                          "Aichi"
+                        ],
+                        "title": "Prefecture",
+                        "type": "string",
+                        "x-ui": {
+                          "widget": "select"
+                        }
+                      },
+                      "city": {
+                        "minLength": 1,
+                        "title": "City",
+                        "type": "string"
+                      },
+                      "street": {
+                        "minLength": 1,
+                        "title": "Street",
+                        "type": "string"
+                      },
+                      "postal_code": {
+                        "pattern": "^\\d{3}-\\d{4}$",
+                        "title": "Postal code",
+                        "type": "string",
+                        "x-ui": {
+                          "placeholder": "150-0002"
+                        }
+                      },
+                      "building": {
+                        "default": false,
+                        "title": "Building or apartment block",
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "country",
+                      "prefecture",
+                      "city",
+                      "street",
+                      "postal_code"
+                    ],
+                    "title": "Japan",
+                    "type": "object",
+                    "x-ui": {
+                      "layout": [
+                        {
+                          "columns": 2,
+                          "fields": [
+                            "postal_code",
+                            "prefecture"
+                          ]
+                        },
+                        {
+                          "columns": 2,
+                          "fields": [
+                            "city",
+                            "street"
+                          ]
+                        }
+                      ]
+                    },
+                    "allOf": [
+                      {
+                        "if": {
+                          "properties": {
+                            "building": {
+                              "const": true
+                            }
+                          },
+                          "required": [
+                            "building"
+                          ]
+                        },
+                        "then": {
+                          "properties": {
+                            "building_name": {
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "default": null,
+                              "title": "Building name",
+                              "x-ui": {
+                                "placeholder": "Hikari Heights"
+                              }
+                            }
+                          },
+                          "required": [
+                            "building_name"
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        }
+      ]
     },
     "uiSchema": {
       "address": {
@@ -593,19 +2100,65 @@
         "postal_code": {
           "ui:placeholder": "75001"
         },
+        "cedex": {
+          "ui:placeholder": "CEDEX 09",
+          "ui:title": "CEDEX code",
+          "ui:help": "Business mail routing code, e.g. CEDEX 09"
+        },
         "state": {
           "ui:widget": "select"
         },
         "zip": {
           "ui:placeholder": "78701 or 78701-1234"
         },
+        "unit": {
+          "ui:placeholder": "Apt 4B",
+          "ui:title": "Apartment / suite number"
+        },
         "prefecture": {
           "ui:widget": "select"
+        },
+        "building_name": {
+          "ui:placeholder": "Hikari Heights"
+        }
+      },
+      "ship_to_other": {
+        "ui:widget": "checkbox"
+      },
+      "billing_address": {
+        "country": {
+          "ui:widget": "hidden"
+        },
+        "street": {
+          "ui:placeholder": "12 rue de Rivoli"
+        },
+        "postal_code": {
+          "ui:placeholder": "75001"
+        },
+        "cedex": {
+          "ui:placeholder": "CEDEX 09"
+        },
+        "state": {
+          "ui:widget": "select"
+        },
+        "zip": {
+          "ui:placeholder": "78701 or 78701-1234"
+        },
+        "unit": {
+          "ui:placeholder": "Apt 4B"
+        },
+        "prefecture": {
+          "ui:widget": "select"
+        },
+        "building_name": {
+          "ui:placeholder": "Hikari Heights"
         }
       },
       "ui:order": [
         "name",
         "address",
+        "ship_to_other",
+        "billing_address",
         "*"
       ],
       "ui:layout": [
@@ -618,6 +2171,24 @@
           "spans": [
             1,
             2
+          ]
+        },
+        {
+          "columns": 1,
+          "fields": [
+            "ship_to_other"
+          ],
+          "spans": [
+            1
+          ]
+        },
+        {
+          "columns": 1,
+          "fields": [
+            "billing_address"
+          ],
+          "spans": [
+            1
           ]
         }
       ]

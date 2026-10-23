@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter, HTTPException
 
-from .forms.catalog import field_capabilities, type_catalog
+from .forms.catalog import field_capabilities, nested_field_capabilities, type_catalog
 from .forms.forms import FORMS
 
 
@@ -20,6 +20,7 @@ def catalog_router() -> APIRouter:
         """The same answer per field of one form, with the code-level limits overlays may only tighten."""
         if form not in FORMS:
             raise HTTPException(404, f"unknown form {form!r}")
-        return {"fields": field_capabilities(FORMS[form])}
+        model = FORMS[form]
+        return {"fields": {**field_capabilities(model), **nested_field_capabilities(model)}}
 
     return r

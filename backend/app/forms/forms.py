@@ -16,7 +16,9 @@ from datetime import date
 from enum import Enum
 from typing import Annotated, Literal, Optional, Union
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+from .layers import required_error
 
 
 def ui(**hints):
@@ -128,12 +130,45 @@ class Showcase(BaseModel):
 # zip on a FR address is an error at ["address", "postal_code"] (the union tag Pydantic puts
 # in `loc` is stripped by layers.validation_errors).
 #
+# NESTED DEPENDENCIES live in the models, so the server enforces them with or without an overlay:
+#   FR  has_cedex  -> cedex         US  apartment -> unit (+ state is required)
+#   JP  building   -> building_name AddressBook  ship_to_other -> billing_address (a second union)
+# A ticked flag requires its field (error at the nested path, e.g. ["address", "cedex"]), an unticked
+# flag drops the value. The UI side of the same dependencies (show/require) is a product-overlay rule
+# with dotted paths (overlays/product.yaml: `address.has_cedex` -> `address.cedex`).
+#
 # Layout of a branch is a Layer-0 hint on the model itself (`x-ui.layout`, same row format as
-# FormOverlay.layout; per-field `span` in the field's x-ui). What stays OUT OF REACH of the
-# overlay machinery (layers.py only walks TOP-LEVEL fields): overlays can't relabel, hide,
-# require, re-widget or re-lay-out the inner fields (street, postal_code, ...), rules can't
-# test them, and `address` itself only gets a label/help/hidden/span. check_overlay and
-# resolve() pass the oneOf schema through untouched (like `payment` in `nasty`).
+# FormOverlay.layout; per-field `span` in the field's x-ui).
+#
+# WHAT STAYS OUT OF REACH of the overlay machinery (layers.py), for nested fields:
+#   - dotted paths (`address.cedex`, `billing_address.state`) address a field of WHICHEVER branch
+#     declares it; there is no branch-specific path (`address[US].state`), so a client can't relabel
+#     `postal_code` for FR only. Tighten-only checks must hold in every branch declaring the field.
+#   - `order` and `layout` stay top-level (a branch keeps its own `x-ui.layout`); `span` of a nested
+#     field is accepted but not used.
+#   - a rule's conditions must all test fields of ONE object level; its show/require targets must sit
+#     at or below that level (a nested flag can't show a top-level field).
+#   - paths stop at plain nested models and discriminated unions; list[Model], dict and recursive
+#     models are not walked.
+#   - nested overlays that change constraints (required, choices, min, max) derive a model per
+#     path, so `$defs` get names like FrAddress__address; label/help/widget/hidden/rules do not.
+def dependency_validator(*pairs: tuple[str, str]):
+    """Model validator: for each (flag, field) a ticked flag requires `field` (error at that field's
+    path), an unticked flag drops it."""
+    def check(self):
+        missing = []
+        for flag, field in pairs:
+            if getattr(self, flag):
+                if getattr(self, field) in (None, ""):
+                    missing.append((field,))
+            else:
+                object.__setattr__(self, field, None)
+        if missing:
+            raise required_error(*missing)
+        return self
+    return model_validator(mode="after")(check)
+
+
 def _branch(title: str, rows: list[dict]) -> ConfigDict:
     return ConfigDict(title=title, json_schema_extra={"x-ui": {"layout": rows}})
 
@@ -144,6 +179,9 @@ class FrAddress(BaseModel):
     street: str = Field(min_length=1, title="Street", json_schema_extra=ui(placeholder="12 rue de Rivoli"))
     postal_code: str = Field(pattern=r"^\d{5}$", title="Postal code", json_schema_extra=ui(placeholder="75001", span=1))
     city: str = Field(min_length=1, title="City")
+    has_cedex: bool = Field(False, title="Business address (CEDEX)")
+    cedex: str | None = Field(None, title="CEDEX", json_schema_extra=ui(placeholder="CEDEX 09"))
+    check_dependencies = dependency_validator(('has_cedex', 'cedex'))
 
 
 class DeAddress(BaseModel):
@@ -165,6 +203,9 @@ class UsAddress(BaseModel):
     city: str = Field(min_length=1, title="City")
     state: UsState = Field(title="State", json_schema_extra=ui(widget="select"))
     zip: str = Field(pattern=r"^\d{5}(-\d{4})?$", title="ZIP code", json_schema_extra=ui(placeholder="78701 or 78701-1234"))
+    apartment: bool = Field(False, title="Apartment or suite")
+    unit: str | None = Field(None, title="Unit", json_schema_extra=ui(placeholder="Apt 4B"))
+    check_dependencies = dependency_validator(('apartment', 'unit'))
 
 
 Prefecture = Literal["Tokyo", "Osaka", "Kyoto", "Hokkaido", "Fukuoka", "Aichi"]
@@ -178,6 +219,9 @@ class JpAddress(BaseModel):
     city: str = Field(min_length=1, title="City")
     street: str = Field(min_length=1, title="Street")
     postal_code: str = Field(pattern=r"^\d{3}-\d{4}$", title="Postal code", json_schema_extra=ui(placeholder="150-0002"))
+    building: bool = Field(False, title="Building or apartment block")
+    building_name: str | None = Field(None, title="Building name", json_schema_extra=ui(placeholder="Hikari Heights"))
+    check_dependencies = dependency_validator(('building', 'building_name'))
 
 
 AnyAddress = Annotated[Union[FrAddress, DeAddress, UsAddress, JpAddress], Field(discriminator="country")]
@@ -187,6 +231,9 @@ class AddressBook(BaseModel):
     name: str = Field(min_length=1, title="Name")
     # widget=select: the country is picked in a Select, only that country's sub-form shows
     address: AnyAddress = Field(title="Address", json_schema_extra=ui(widget="select"))
+    ship_to_other: bool = Field(False, title="Ship to a different address")
+    billing_address: Optional[AnyAddress] = Field(None, title="Billing address", json_schema_extra=ui(widget="select"))
+    check_dependencies = dependency_validator(("ship_to_other", "billing_address"))
 
 
 FORMS: dict[str, type[BaseModel]] = {

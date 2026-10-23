@@ -11,7 +11,7 @@ from typing import Any
 
 from pydantic import BaseModel
 
-from .layers import WIDGETS, _flatten_optional, default_widget
+from .layers import WIDGETS, _deref, _flatten_optional, default_widget, object_schemas
 
 BASE = ["label", "help", "hidden", "required", "span"]
 
@@ -102,23 +102,83 @@ def classify(prop: dict, defs: dict) -> str:
     return {"integer": "int", "number": "float", "boolean": "bool", "string": "str"}.get(t or "string", "str")
 
 
+def _capability(raw: dict, required: bool, defs: dict, by_type: dict) -> dict[str, Any]:
+    flat = _flatten_optional(raw)
+    tid = classify(raw, defs)
+    entry = by_type[tid]
+    hint = (raw.get("x-ui") or flat.get("x-ui") or {}).get("widget")
+    limits = {k: flat[k] for k in ("minimum", "maximum") if k in flat}
+    choices = flat.get("enum") or flat.get("items", {}).get("enum") or ([flat["const"]] if "const" in flat else None)
+    return {
+        "type": tid, "title": raw.get("title"), "required": required,
+        "status": entry["status"], "widgets": entry["widgets"],
+        "default_widget": hint or entry["default_widget"], "overlay": entry["overlay"],
+        "limits": limits, "choices": choices, "note": entry["note"],
+    }
+
+
 def field_capabilities(model: type[BaseModel]) -> dict[str, dict[str, Any]]:
     """Per top-level field: its type, the widgets and overlay properties on offer, and the code limits."""
     schema = model.model_json_schema()
     defs, required = schema.get("$defs", {}), set(schema.get("required", []))
     by_type = {e["id"]: e for e in type_catalog()}
+    return {name: _capability(raw, name in required, defs, by_type)
+            for name, raw in schema.get("properties", {}).items()}
+
+
+def _tag_of(branch: dict, discriminator: str | None) -> str | None:
+    prop = branch.get("properties", {}).get(discriminator or "", {})
+    return str(prop["const"]) if "const" in prop else None
+
+
+def nested_field_capabilities(model: type[BaseModel]) -> dict[str, dict[str, Any]]:
+    """The fields INSIDE nested models and discriminated unions, same entries as field_capabilities.
+
+    Key = the path with the union tag of each branch: `address.FR.postal_code` (plain nested models
+    have none: `address.zip`). Each entry adds `path` (the overlay key, no tag: `address.postal_code`,
+    shared by every branch declaring it) and, under a union, `branch` (the tag) and `parent`
+    (the dotted path of the container). Recursive models stop at the first repeat."""
+    schema = model.model_json_schema()
+    defs = schema.get("$defs", {})
+    by_type = {e["id"]: e for e in type_catalog()}
     out: dict[str, dict[str, Any]] = {}
-    for name, raw in schema.get("properties", {}).items():
-        flat = _flatten_optional(raw)
-        tid = classify(raw, defs)
-        entry = by_type[tid]
-        hint = (raw.get("x-ui") or flat.get("x-ui") or {}).get("widget")
-        limits = {k: flat[k] for k in ("minimum", "maximum") if k in flat}
-        choices = flat.get("enum") or flat.get("items", {}).get("enum")
-        out[name] = {
-            "type": tid, "title": raw.get("title"), "required": name in required,
-            "status": entry["status"], "widgets": entry["widgets"],
-            "default_widget": hint or entry["default_widget"], "overlay": entry["overlay"],
-            "limits": limits, "choices": choices, "note": entry["note"],
-        }
+
+    def walk(props: dict, key: tuple[str, ...], path: tuple[str, ...], seen: tuple[str, ...], branch: str | None):
+        for name, raw in props.items():
+            if name == "$":
+                continue
+            child_key, child_path = (*key, name), (*path, name)
+            for obj, tag in _children(raw, defs):
+                if obj.get("title") in seen and "$ref" in raw:
+                    continue
+                inner = {**{n: p for n, p in obj.get("properties", {}).items()}}
+                req = set(obj.get("required", []))
+                base_key = (*child_key, tag) if tag else child_key
+                for n, p in inner.items():
+                    ek, ep = (*base_key, n), (*child_path, n)
+                    cap = _capability(p, n in req, defs, by_type)
+                    cap["path"] = ".".join(ep)
+                    cap["parent"] = ".".join(child_path)
+                    if tag:
+                        cap["branch"] = tag
+                    out[".".join(ek)] = cap
+                walk(inner, base_key, child_path, (*seen, obj.get("title", "")), tag)
+
+    walk(schema.get("properties", {}), (), (), (), None)
     return out
+
+
+def _children(raw: dict, defs: dict) -> list[tuple[dict, str | None]]:
+    """(object schema, union tag) for each object a property can hold."""
+    node = _deref(_flatten_optional(_deref(raw, defs)), defs)
+    disc = (node.get("discriminator") or {}).get("propertyName")
+    for key in ("oneOf", "anyOf"):
+        if key in node:
+            out = []
+            for m in node[key]:
+                if m.get("type") == "null":
+                    continue
+                for o in object_schemas(m, defs):
+                    out.append((o, _tag_of(o, disc) or o.get("title")))
+            return out
+    return [(o, None) for o in object_schemas(node, defs)]
