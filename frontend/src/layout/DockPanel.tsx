@@ -4,9 +4,14 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 export type DockTab = { id: string; label: string; content: ReactNode }
 
 /** The right-hand column: one place for the inspector, the saved overlay, the value and the spec. */
-export function DockPanel({ tabs, defaultTab }: { tabs: DockTab[]; defaultTab?: string }) {
+export function DockPanel({ tabs, defaultTab, value, onValueChange }: {
+  tabs: DockTab[]; defaultTab?: string
+  /** Controlled tab id (e.g. to jump to the inspector when a field is picked). Omit for uncontrolled. */
+  value?: string; onValueChange?: (id: string) => void
+}) {
+  const state = value !== undefined ? { value, onValueChange: (v: unknown) => onValueChange?.(String(v)) } : { defaultValue: defaultTab ?? tabs[0]?.id }
   return (
-    <Tabs defaultValue={defaultTab ?? tabs[0]?.id} className="min-w-0">
+    <Tabs {...state} className="min-w-0">
       <TabsList className="w-full">
         {tabs.map((t) => <TabsTrigger key={t.id} value={t.id}>{t.label}</TabsTrigger>)}
       </TabsList>

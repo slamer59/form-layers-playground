@@ -28,6 +28,16 @@ describe("FieldInspectorPanel", () => {
     expect(screen.getByRole("alert").textContent).toContain("max 200 is looser than code (120)")
   })
 
+  it("does not save when a field is blurred without a change", async () => {
+    const onChange = vi.fn()
+    render(<FieldInspectorPanel {...base} overlay={{ min: 18 }} onChange={onChange} />)
+    await userEvent.click(screen.getByLabelText("Minimum"))
+    await userEvent.tab()
+    await userEvent.click(screen.getByLabelText("Label"))
+    await userEvent.tab()
+    expect(onChange).not.toHaveBeenCalled()
+  })
+
   it("shows required-in-code and locks the checkbox", () => {
     render(<FieldInspectorPanel {...base} onChange={() => {}} />)
     expect(screen.getByText("required in code")).toBeTruthy()
