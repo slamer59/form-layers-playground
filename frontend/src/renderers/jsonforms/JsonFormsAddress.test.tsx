@@ -129,6 +129,22 @@ describe('JSON Forms address', () => {
     expect(screen.getAllByRole('combobox', { name: 'Country' })).toHaveLength(2)
   })
 
+  it('wraps the union and its branch in a field section, leaving the root unwrapped', async () => {
+    const user = userEvent.setup()
+    const { container } = render(<Harness />)
+    expect(screen.getByLabelText(/^Name/).closest('fieldset[data-slot="field-section"]')).toBeNull()
+    expect(container.querySelector('fieldset[data-slot="field-section"]')).not.toBeNull()
+    await chooseCountry(user, 'France')
+    const section = container.querySelector('fieldset[data-slot="field-section"]') as HTMLElement
+    expect(section.querySelector('legend')?.textContent).toBe('France')
+    expect(within(section).getByRole('combobox', { name: 'Country' })).toBeInTheDocument()
+    expect(within(section).getByTestId('jf-union-address')).toBeInTheDocument()
+    expect(within(section).getByLabelText(/Postal code/)).toBeInTheDocument()
+    await chooseCountry(user, 'United States')
+    await waitFor(() => expect(section.querySelector('legend')?.textContent).toBe('United States'))
+    expect(within(section).getByLabelText(/ZIP/)).toBeInTheDocument()
+  })
+
   it('omits a nested detail Control with options.hidden', async () => {
     const user = userEvent.setup()
     const ui = structuredClone(spec.uischema) as Json

@@ -1,6 +1,6 @@
 // Written for this playground: row layout template + oneOf branches in RJSF.
 import '@/schema-form/test-utils'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent, { type UserEvent } from '@testing-library/user-event'
 import { useState } from 'react'
 import { describe, expect, it } from 'vitest'
@@ -76,5 +76,31 @@ describe('RJSF nested detail (backend _nested preprocessor)', () => {
     await waitFor(() => expect(screen.getAllByRole('button', { name: 'France' })).toHaveLength(2))
     await selectBranch(user, 'France', 'United States', 1)
     expect(await screen.findByRole('checkbox', { name: /Apartment or suite/ })).toBeInTheDocument()
+  })
+})
+
+describe('nested object sections', () => {
+  async function selectBranch(user: UserEvent, current: string, next: string, index = 0) {
+    await user.click(screen.getAllByRole('button', { name: current })[index])
+    await user.click(await screen.findByRole('option', { name: next }))
+  }
+
+  it('renders the selected branch inside a section and leaves the root unwrapped', async () => {
+    const user = userEvent.setup()
+    const { container } = render(<AddressHarness />)
+    const sections = [
+      ...container.querySelectorAll<HTMLElement>('fieldset[data-slot="field-section"]'),
+    ]
+    const addressSection = sections.find(
+      (section) => section.querySelector('legend')?.textContent === 'Delivery address',
+    )
+    expect(addressSection).toBeTruthy()
+    const postalRow = screen.getByLabelText(/Postal code/).closest('[data-testid=layout-row]') as HTMLElement
+    expect(within(addressSection as HTMLElement).getByTestId('layout-row')).toBe(postalRow)
+    expect(screen.getByLabelText(/^Name/).closest('fieldset[data-slot="field-section"]')).toBeNull()
+
+    await selectBranch(user, 'France', 'United States')
+    expect(await screen.findByLabelText(/ZIP/)).toBeInTheDocument()
+    expect(within(addressSection as HTMLElement).getByLabelText(/ZIP/)).toBeInTheDocument()
   })
 })

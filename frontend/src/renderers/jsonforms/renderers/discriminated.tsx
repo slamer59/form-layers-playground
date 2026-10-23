@@ -6,6 +6,7 @@ import { JsonFormsDispatch, useJsonForms, withJsonFormsControlProps } from '@jso
 import { useMemo } from 'react'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { FieldSection } from '@/schema-form/field-section'
 import { readLayout, readSpan } from '@/schema-form/layout-grid'
 import { ControlShell } from '../cells/ControlShell'
 
@@ -205,41 +206,43 @@ function DiscriminatedUnion(p: ControlProps) {
   const labels = Object.fromEntries(branches.map((b) => [b.tag, b.label]))
   return (
     <ControlShell p={p}>
-      <div className="flex flex-col gap-4" data-testid={`jf-union-${p.path}`}>
-        <div className="flex flex-col gap-2">
-          <Label htmlFor={`${p.id}-tag`}>{tagTitle}</Label>
-          <Select
-            value={selected?.tag ?? null}
-            onValueChange={(tag) => tag && p.handleChange(p.path, { [propertyName]: tag })}
-          >
-            <SelectTrigger id={`${p.id}-tag`} className="w-full" aria-label={tagTitle}>
-              <SelectValue>
-                {(tag: string | null) =>
-                  tag ? (labels[tag] ?? tag) : <span className="text-muted-foreground">{`Choose a ${tagTitle.toLowerCase()}`}</span>
-                }
-              </SelectValue>
-            </SelectTrigger>
-            <SelectContent>
-              {branches.map((b) => (
-                <SelectItem key={b.tag} value={b.tag}>
-                  {b.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+      <FieldSection title={selected?.label ?? tagTitle}>
+        <div className="flex flex-col gap-4" data-testid={`jf-union-${p.path}`}>
+          <div className="flex flex-col gap-2">
+            <Label htmlFor={`${p.id}-tag`}>{tagTitle}</Label>
+            <Select
+              value={selected?.tag ?? null}
+              onValueChange={(tag) => tag && p.handleChange(p.path, { [propertyName]: tag })}
+            >
+              <SelectTrigger id={`${p.id}-tag`} className="w-full" aria-label={tagTitle}>
+                <SelectValue>
+                  {(tag: string | null) =>
+                    tag ? (labels[tag] ?? tag) : <span className="text-muted-foreground">{`Choose a ${tagTitle.toLowerCase()}`}</span>
+                  }
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                {branches.map((b) => (
+                  <SelectItem key={b.tag} value={b.tag}>
+                    {b.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          {selected && ui && (
+            <JsonFormsDispatch
+              key={selected.tag}
+              uischema={ui as never}
+              schema={branchSchema}
+              path={p.path}
+              renderers={ctx.renderers}
+              cells={ctx.cells}
+              enabled={p.enabled}
+            />
+          )}
         </div>
-        {selected && ui && (
-          <JsonFormsDispatch
-            key={selected.tag}
-            uischema={ui as never}
-            schema={branchSchema}
-            path={p.path}
-            renderers={ctx.renderers}
-            cells={ctx.cells}
-            enabled={p.enabled}
-          />
-        )}
-      </div>
+      </FieldSection>
     </ControlShell>
   )
 }

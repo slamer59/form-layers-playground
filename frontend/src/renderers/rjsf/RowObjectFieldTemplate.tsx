@@ -8,6 +8,7 @@ import type { ObjectFieldTemplateProps } from '@rjsf/utils'
 import { Templates } from '@rjsf/shadcn'
 import { Fragment, type ReactElement } from 'react'
 import { Separator } from '@/components/ui/separator'
+import { FieldSection } from '@/schema-form/field-section'
 import { isDiscriminatedUnion } from '@/schema-form/utilities/discriminator'
 import { GridCell, GridRow, readLayout, readSpan } from '@/schema-form/layout-grid'
 import type { SchemaObject } from '@/schema-form/types/json-schema'
@@ -24,6 +25,9 @@ export function RowObjectFieldTemplate(props: ObjectFieldTemplateProps) {
   const Default = Templates.ObjectFieldTemplate as (p: ObjectFieldTemplateProps) => ReactElement
   const rows = rowsOf(props)
   const schemaProps = (props.schema.properties ?? {}) as Record<string, SchemaObject>
+  // Every nested object (including a oneOf branch) reads as its own section; the root form does not.
+  const isRoot = props.fieldPathId?.$id === 'root'
+  const sectionTitle = props.title || (props.schema as SchemaObject).title
   // a discriminated union (country selector + branch) reads as its own section
   const contentOf = (name: string, content: ReactElement | null) =>
     isDiscriminatedUnion(schemaProps[name] ?? {}) ? (
@@ -35,7 +39,8 @@ export function RowObjectFieldTemplate(props: ObjectFieldTemplateProps) {
       content
     )
   if (!rows) {
-    return <Default {...props} properties={props.properties.map((p) => ({ ...p, content: contentOf(p.name, p.content) as ReactElement }))} />
+    const content = <Default {...props} properties={props.properties.map((p) => ({ ...p, content: contentOf(p.name, p.content) as ReactElement }))} />
+    return isRoot ? content : <FieldSection title={sectionTitle}>{content}</FieldSection>
   }
   // a oneOf branch repeats the union field's title right under the selector: drop it
   const branch = !props.uiSchema?.['ui:layout']
@@ -65,5 +70,6 @@ export function RowObjectFieldTemplate(props: ObjectFieldTemplateProps) {
     )
     return [{ ...p, name: `row-${i}`, content, hidden: false }]
   })
-  return <Default {...props} title={branch ? '' : props.title} properties={properties} />
+  const content = <Default {...props} title={branch ? '' : props.title} properties={properties} />
+  return isRoot ? content : <FieldSection title={sectionTitle}>{content}</FieldSection>
 }

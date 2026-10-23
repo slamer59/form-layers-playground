@@ -11,6 +11,7 @@ import {
 	SelectValue,
 } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { FieldSection } from "./field-section";
 import { SchemaFormProperty } from "./schema-form-property";
 import type { SchemaFormErrors } from "./types/errors";
 import type { SchemaObject } from "./types/json-schema";
@@ -73,46 +74,48 @@ export function SchemaFormInputDiscriminatedUnion({
 		const label = typeof tagTitle === "string" ? tagTitle : propertyName;
 		const labels = Object.fromEntries(branches.map((b) => [b.tag, b.label]));
 		return (
-			<div className="flex flex-col gap-4">
-				<div className="flex flex-col gap-2">
-					<Label htmlFor={id}>{label}</Label>
-					<Select
-						value={selected ? selectedTag : null}
-						onValueChange={(tag) => tag && onSelect(String(tag))}
-					>
-						<SelectTrigger id={id} className="w-full" aria-label={label}>
-							<SelectValue>
-								{(tag: string | null) =>
-									tag ? (
-										(labels[tag] ?? tag)
-									) : (
-										<span className="text-muted-foreground">{`Choose a ${label.toLowerCase()}`}</span>
-									)
-								}
-							</SelectValue>
-						</SelectTrigger>
-						<SelectContent>
-							{branches.map((branch) => (
-								<SelectItem key={branch.tag} value={branch.tag}>
-									{branch.label}
-								</SelectItem>
-							))}
-						</SelectContent>
-					</Select>
+			<FieldSection title={selected?.label}>
+				<div className="flex flex-col gap-4">
+					<div className="flex flex-col gap-2">
+						<Label htmlFor={id}>{label}</Label>
+						<Select
+							value={selected ? selectedTag : null}
+							onValueChange={(tag) => tag && onSelect(String(tag))}
+						>
+							<SelectTrigger id={id} className="w-full" aria-label={label}>
+								<SelectValue>
+									{(tag: string | null) =>
+										tag ? (
+											(labels[tag] ?? tag)
+										) : (
+											<span className="text-muted-foreground">{`Choose a ${label.toLowerCase()}`}</span>
+										)
+									}
+								</SelectValue>
+							</SelectTrigger>
+							<SelectContent>
+								{branches.map((branch) => (
+									<SelectItem key={branch.tag} value={branch.tag}>
+										{branch.label}
+									</SelectItem>
+								))}
+							</SelectContent>
+						</Select>
+					</div>
+					{displayed && (
+						<SchemaFormProperty
+							key={selectedTag}
+							value={value}
+							property={displayed}
+							onValueChange={onValueChange}
+							errors={errors}
+							showLabel={false}
+							nested={false}
+							required={false}
+						/>
+					)}
 				</div>
-				{displayed && (
-					<SchemaFormProperty
-						key={selectedTag}
-						value={value}
-						property={displayed}
-						onValueChange={onValueChange}
-						errors={errors}
-						showLabel={false}
-						nested={false}
-						required={false}
-					/>
-				)}
-			</div>
+			</FieldSection>
 		);
 	}
 
@@ -127,16 +130,18 @@ export function SchemaFormInputDiscriminatedUnion({
 			</TabsList>
 			{displayed && (
 				<TabsContent value={selectedTag}>
-					<SchemaFormProperty
-						key={selectedTag}
-						value={value}
-						property={displayed}
-						onValueChange={onValueChange}
-						errors={errors}
-						showLabel={false}
-						nested={false}
-						required={false}
-					/>
+					<FieldSection title={selected?.label}>
+						<SchemaFormProperty
+							key={selectedTag}
+							value={value}
+							property={displayed}
+							onValueChange={onValueChange}
+							errors={errors}
+							showLabel={false}
+							nested={false}
+							required={false}
+						/>
+					</FieldSection>
 				</TabsContent>
 			)}
 			{!displayed && (

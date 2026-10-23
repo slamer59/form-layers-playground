@@ -1,11 +1,12 @@
 import "@/schema-form/test-utils";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { useState } from "react";
 import { describe, expect, test, vi } from "vitest";
 import type { JsonSchema } from "@/schema-form/types/json-schema";
 import { validateValues } from "@/schema-form/utilities/ajv";
 import address from "../../../../fixtures/address.acme.json";
+import nasty from "../../../../fixtures/nasty.acme.json";
 import { TanstackFormRenderer } from "./TanstackFormRenderer";
 import type { UiSchema } from "./uischema";
 
@@ -377,5 +378,51 @@ describe("HorizontalLayout rows", () => {
 		expect(rows[0]).toContainElement(screen.getByLabelText(/Email/));
 		expect(rows[1]).toContainElement(screen.getByLabelText(/Age/));
 		expect(screen.queryByLabelText(/Token/)).toBeNull();
+	});
+});
+
+describe("nested field sections", () => {
+	test("the selected union branch is a section containing the country selector and its fields", async () => {
+		const user = userEvent.setup();
+		const { container } = render(<AddressHarness />);
+		await selectCountry(user);
+		const section = container.querySelector(
+			'fieldset[data-slot="field-section"]',
+		) as HTMLElement | null;
+		expect(section).not.toBeNull();
+		expect(section?.querySelector("legend")?.textContent).toBe("France");
+		expect(within(section as HTMLElement).getByRole("combobox", { name: "Country" })).toBeInTheDocument();
+		expect(within(section as HTMLElement).getByLabelText(/Postal code/)).toBeInTheDocument();
+		expect(within(section as HTMLElement).getByLabelText(/City/)).toBeInTheDocument();
+		await user.click(screen.getByRole("combobox", { name: "Country" }));
+		await user.click(await screen.findByRole("option", { name: "United States" }));
+		await waitFor(() => expect(section?.querySelector("legend")?.textContent).toBe("United States"));
+	});
+
+	test("the root object is not a section", async () => {
+		const user = userEvent.setup();
+		render(<AddressHarness />);
+		await selectCountry(user);
+		expect(
+			screen.getByLabelText(/^Name/).closest('fieldset[data-slot="field-section"]'),
+		).toBeNull();
+	});
+
+	test("a plain nested object gets a section titled from its schema", () => {
+		const spec = nasty as unknown as { schema: JsonSchema; uischema: UiSchema };
+		const { container } = render(
+			<TanstackFormRenderer schema={spec.schema} uischema={spec.uischema} value={{}} />,
+		);
+		const sections = [
+			...container.querySelectorAll<HTMLElement>('fieldset[data-slot="field-section"]'),
+		];
+		const addressSection = sections.find(
+			(section) => section.querySelector("legend")?.textContent === "Address",
+		);
+		expect(addressSection).toBeTruthy();
+		expect(within(addressSection as HTMLElement).getByLabelText(/Street/)).toBeInTheDocument();
+		expect(
+			sections.some((section) => section.querySelector("legend")?.textContent === "Nasty__acme"),
+		).toBe(false);
 	});
 });

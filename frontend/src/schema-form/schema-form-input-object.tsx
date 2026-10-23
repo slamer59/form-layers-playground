@@ -1,7 +1,7 @@
 // Adapted from PrefectHQ/prefect (Apache-2.0), modified.
 import { Fragment, useCallback, useEffect, useMemo, useRef } from "react";
-import { Card } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
+import { FieldSection } from "./field-section";
 import { GridCell, GridRow, readLayout, readSpan } from "./layout-grid";
 import { SchemaFormInputKeyValue } from "./schema-form-input-key-value";
 import { SchemaFormProperty } from "./schema-form-property";
@@ -228,7 +228,7 @@ export function SchemaFormInputObject({
 	);
 
 	if (nested) {
-		return <Card className="p-2">{output}</Card>;
+		return <FieldSection title={property.title}>{output}</FieldSection>;
 	}
 
 	return output;
