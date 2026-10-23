@@ -57,6 +57,10 @@ address:
     address:
       span: 2
       label: Delivery address
+    address.cedex:
+      label: CEDEX code
+    address.unit:
+      label: Apartment or unit
   layout:
   - columns: 3
     fields:

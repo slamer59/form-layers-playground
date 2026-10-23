@@ -15,3 +15,29 @@ nasty:
   rules:
     - when: [{field: has_notes, op: eq, value: true}]
       show: [notes]
+address:
+  rules:
+    # a top-level flag controls a whole nested model
+    - when: [{field: ship_to_other, op: eq, value: true}]
+      show: [billing_address]
+      require: [billing_address]
+    # dependencies inside the delivery address (whichever country branch declares the field)
+    - when: [{field: address.has_cedex, op: eq, value: true}]
+      show: [address.cedex]
+      require: [address.cedex]
+    - when: [{field: address.apartment, op: eq, value: true}]
+      show: [address.unit]
+      require: [address.unit]
+    - when: [{field: address.building, op: eq, value: true}]
+      show: [address.building_name]
+      require: [address.building_name]
+    # the same chains inside the optional billing address
+    - when: [{field: billing_address.has_cedex, op: eq, value: true}]
+      show: [billing_address.cedex]
+      require: [billing_address.cedex]
+    - when: [{field: billing_address.apartment, op: eq, value: true}]
+      show: [billing_address.unit]
+      require: [billing_address.unit]
+    - when: [{field: billing_address.building, op: eq, value: true}]
+      show: [billing_address.building_name]
+      require: [billing_address.building_name]
