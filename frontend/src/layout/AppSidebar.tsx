@@ -46,6 +46,21 @@ export function AppSidebar() {
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>}
+        {editors.length > 0 && <SidebarGroup>
+          <SidebarGroupLabel>Forms · edit as acme</SidebarGroupLabel>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              {editors.map((f) => (
+                <SidebarMenuItem key={f}>
+                  <SidebarMenuButton isActive={path === `/f/${f}/acme`}
+                    render={<Link to="/f/$form/$client" params={{ form: f, client: "acme" }} />}>
+                    <span className="font-mono text-xs">{f}</span>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              ))}
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>}
         {widgets.length > 0 && <SidebarGroup>
           <SidebarGroupLabel>shadcn form widgets</SidebarGroupLabel>
           <SidebarGroupContent>
@@ -56,21 +71,6 @@ export function AppSidebar() {
                     render={<Link to="/widgets/$widget" params={{ widget: w.slug }} />}>
                     <span>{w.label}</span>
                     {w.status !== "ready" && <Badge variant="outline" className="ml-auto text-[10px]">{w.status}</Badge>}
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              ))}
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>}
-        {editors.length > 0 && <SidebarGroup>
-          <SidebarGroupLabel>Edit overlays (acme)</SidebarGroupLabel>
-          <SidebarGroupContent>
-            <SidebarMenu>
-              {editors.map((f) => (
-                <SidebarMenuItem key={f}>
-                  <SidebarMenuButton isActive={path === `/f/${f}/acme`}
-                    render={<Link to="/f/$form/$client" params={{ form: f, client: "acme" }} />}>
-                    <span className="font-mono text-xs">{f}</span>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
               ))}
