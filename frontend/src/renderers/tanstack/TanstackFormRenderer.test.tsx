@@ -1,9 +1,11 @@
 import "@/schema-form/test-utils";
 import { render, screen, waitFor } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { useState } from "react";
 import { describe, expect, test, vi } from "vitest";
 import type { JsonSchema } from "@/schema-form/types/json-schema";
+import { validateValues } from "@/schema-form/utilities/ajv";
+import address from "../../../../fixtures/address.acme.json";
 import { TanstackFormRenderer } from "./TanstackFormRenderer";
 import type { UiSchema } from "./uischema";
 
@@ -134,6 +136,139 @@ describe("TanstackFormRenderer", () => {
 		render(<Harness uischema={undefined} />);
 		expect(screen.getByLabelText(/Name/)).toBeInTheDocument();
 		expect(screen.getByText("Token")).toBeInTheDocument();
+	});
+});
+
+const addressSpec = address as unknown as { schema: JsonSchema; uischema: UiSchema };
+
+/** Fixture copy with a help text on the nested CEDEX Control (the committed fixture has none). */
+function addressUiWithCedexHelp(): UiSchema {
+	const ui = structuredClone(addressSpec.uischema);
+	const visit = (element: UiSchema) => {
+		if (element.type === "Control") {
+			const control = element as { scope?: string; options?: { detail?: UiSchema } };
+			if (control.scope === "#/properties/address") {
+				const detail = control.options?.detail as { elements?: UiSchema[] } | undefined;
+				for (const child of detail?.elements ?? []) {
+					if (child.type === "Control") {
+						const nested = child as { scope?: string; options?: Record<string, unknown> };
+						if (nested.scope?.endsWith("/cedex")) {
+							nested.options = { ...(nested.options ?? {}), help: "Business mail routing code" };
+						}
+					}
+				}
+			}
+			return;
+		}
+		((element as { elements?: UiSchema[] }).elements ?? []).forEach(visit);
+	};
+	visit(ui);
+	return ui;
+}
+
+function AddressHarness() {
+	const [value, setValue] = useState<Record<string, unknown>>({});
+	return (
+		<TanstackFormRenderer
+			schema={addressSpec.schema}
+			uischema={addressSpec.uischema}
+			value={value}
+			onChange={setValue}
+		/>
+	);
+}
+
+function SubmittingAddressHarness({
+	onSubmit,
+}: {
+	onSubmit: (value: Record<string, unknown>, info: { valid: boolean }) => void;
+}) {
+	const [value, setValue] = useState<Record<string, unknown>>({});
+	return (
+		<TanstackFormRenderer
+			schema={addressSpec.schema}
+			uischema={addressSpec.uischema}
+			value={value}
+			onChange={setValue}
+			onSubmit={onSubmit}
+		/>
+	);
+}
+
+async function selectCountry(user: UserEvent, name = "Country") {
+	await user.click(screen.getByRole("combobox", { name }));
+	await user.click(await screen.findByRole("option", { name: "France" }));
+}
+
+describe("address nested union detail", () => {
+	test("FR has_cedex reveals the labelled nested field and its help, live", async () => {
+		const user = userEvent.setup();
+		const ui = addressUiWithCedexHelp();
+		const { unmount } = render(
+			<TanstackFormRenderer
+				schema={addressSpec.schema}
+				uischema={ui}
+				value={{}}
+				onChange={() => {}}
+			/>,
+		);
+		expect(screen.queryByText("CEDEX code")).toBeNull();
+		await selectCountry(user);
+		const hasCedex = await screen.findByRole("switch", { name: /Business address/ });
+		await user.click(hasCedex);
+		await waitFor(() => expect(screen.getByText("CEDEX code")).toBeInTheDocument());
+		expect(screen.getByText("Business mail routing code")).toBeInTheDocument();
+		await user.click(hasCedex);
+		await waitFor(() => expect(screen.queryByText("CEDEX code")).toBeNull());
+		unmount();
+	});
+
+	test("US apartment reveals the unit field; JP building reveals the building name", async () => {
+		const user = userEvent.setup();
+		render(<AddressHarness />);
+		await user.click(screen.getByRole("combobox", { name: "Country" }));
+		await user.click(await screen.findByRole("option", { name: "United States" }));
+		await user.click(await screen.findByRole("switch", { name: /Apartment or suite/ }));
+		await waitFor(() => expect(screen.getByText("Apartment or unit")).toBeInTheDocument());
+		await user.click(screen.getByRole("combobox", { name: "Country" }));
+		await user.click(await screen.findByRole("option", { name: "Japan" }));
+		await waitFor(() => expect(screen.queryByText("Apartment or unit")).toBeNull());
+		await user.click(await screen.findByRole("switch", { name: /Building or apartment block/ }));
+		await waitFor(() => expect(screen.getByText("Building name")).toBeInTheDocument());
+	});
+
+	test("ship_to_other reveals the billing address union", async () => {
+		const user = userEvent.setup();
+		render(<AddressHarness />);
+		expect(screen.getAllByRole("combobox", { name: "Country" })).toHaveLength(1);
+		await user.click(screen.getByRole("checkbox", { name: /Ship to a different address/ }));
+		await waitFor(() => expect(screen.getByText("Billing address")).toBeInTheDocument());
+		expect(screen.getAllByRole("combobox", { name: "Country" })).toHaveLength(2);
+	});
+
+	test("submitting with has_cedex and an empty cedex fails validation at address.cedex", async () => {
+		const onSubmit = vi.fn();
+		const user = userEvent.setup();
+		render(<SubmittingAddressHarness onSubmit={onSubmit} />);
+		await selectCountry(user);
+		await user.click(await screen.findByRole("switch", { name: /Business address/ }));
+		await waitFor(() => expect(screen.getByText("CEDEX code")).toBeInTheDocument());
+		await user.click(screen.getByRole("button", { name: "Submit" }));
+		await waitFor(() => expect(onSubmit).toHaveBeenCalled());
+		expect(onSubmit.mock.calls[0][1]).toEqual({ valid: false });
+
+		const { valid, errors } = validateValues(addressSpec.schema, {
+			name: "Ada",
+			address: {
+				country: "FR",
+				street: "12 rue de Rivoli",
+				postal_code: "75001",
+				city: "Paris",
+				has_cedex: true,
+			},
+		});
+		expect(valid).toBe(false);
+		expect(errors.some((e) => e.path.join(".") === "address.cedex")).toBe(true);
 	});
 });
 

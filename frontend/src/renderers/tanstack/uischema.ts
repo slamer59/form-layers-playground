@@ -16,6 +16,8 @@ export type UiOptions = {
 	help?: string;
 	placeholder?: string;
 	hidden?: boolean;
+	/** Nested Controls for a union field (server `options.detail`). */
+	detail?: UiLayout;
 	[key: string]: unknown;
 };
 
@@ -84,7 +86,14 @@ export function flattenControls(
 	if (!element) return [];
 	const rules = element.rule ? [...inherited, element.rule] : inherited;
 	if (element.type === "Control") {
-		return [{ control: element as UiControl, rules }];
+		const control = element as UiControl;
+		// server detail: nested Controls for a field's union branches (absolute scopes, inherited rules)
+		const detail = control.options?.detail;
+		const nested =
+			isRecord(detail) && isArray(detail.elements)
+				? flattenControls(detail as UiElement, rules)
+				: [];
+		return [{ control, rules }, ...nested];
 	}
 	const elements = (element as UiLayout).elements ?? [];
 	return elements.flatMap((child) => flattenControls(child, rules));
@@ -175,20 +184,50 @@ function objectNodeOf(node: SchemaObject, root: SchemaObject): SchemaObject {
 	return current;
 }
 
-function parentOf(
+function unionBranches(node: SchemaObject, root: SchemaObject): SchemaObject[] {
+	if (!node.discriminator) return [];
+	const key = isArray(node.oneOf) ? "oneOf" : isArray(node.anyOf) ? "anyOf" : undefined;
+	if (!key) return [];
+	return (node[key] as SchemaObject[]).map((member) => objectNodeOf(member, root));
+}
+
+/** Every schema object reachable at `path`; discriminated-union branches are descended into. */
+function objectsAt(
+	node: SchemaObject,
+	path: string[],
+	root: SchemaObject,
+): SchemaObject[] {
+	const current = objectNodeOf(node, root);
+	if (path.length === 0) return [current];
+	const [key, ...rest] = path;
+	if (current.properties?.[key]) {
+		return objectsAt(current.properties[key], rest, root);
+	}
+	return unionBranches(current, root).flatMap((branch) =>
+		objectsAt(branch, path, root),
+	);
+}
+
+/** Objects that can hold the property named by the last path segment. */
+function holderObjects(node: SchemaObject, root: SchemaObject): SchemaObject[] {
+	const current = objectNodeOf(node, root);
+	if (current.properties) return [current];
+	return unionBranches(current, root).flatMap((branch) =>
+		holderObjects(branch, root),
+	);
+}
+
+/** Parents of a (possibly nested-union) property path, one per branch. $refs are inlined in place. */
+function propertyHolders(
 	rootClone: SchemaObject,
 	path: string[],
 	root: SchemaObject,
-): SchemaObject | undefined {
-	let node = rootClone;
-	for (const key of path.slice(0, -1)) {
-		node = objectNodeOf(node, root);
-		const next = node.properties?.[key];
-		if (!next) return undefined;
-		node = next;
-	}
-	node = objectNodeOf(node, root);
-	return node.properties ? node : undefined;
+): SchemaObject[] {
+	if (path.length === 0) return [];
+	const key = path[path.length - 1];
+	return objectsAt(rootClone, path.slice(0, -1), root)
+		.flatMap((parent) => holderObjects(parent, root))
+		.filter((parent) => parent.properties?.[key] !== undefined);
 }
 
 /**
@@ -207,23 +246,21 @@ export function buildDisplaySchema(
 	for (const { control } of flattenControls(ui)) {
 		const path = scopeToPath(control.scope);
 		if (path.length === 0) continue;
-		const parent = parentOf(out, path, schema);
 		const key = path[path.length - 1];
-		const prop = parent?.properties?.[key];
-		if (!parent || !prop) continue;
+		const holders = propertyHolders(out, path, schema);
+		if (holders.length === 0) continue;
 
 		// register the control (and its ancestors, for nested scopes) in the ordering of each parent
 		for (let depth = 1; depth <= path.length; depth++) {
-			const holder = parentOf(out, path.slice(0, depth), schema);
 			const holderKey = path[depth - 1];
-			if (!holder) break;
-			const order = orders.get(holder) ?? [];
-			if (!order.includes(holderKey)) order.push(holderKey);
-			orders.set(holder, order);
+			for (const holder of propertyHolders(out, path.slice(0, depth), schema)) {
+				if (holder.properties?.[holderKey] === undefined) continue;
+				const order = orders.get(holder) ?? [];
+				if (!order.includes(holderKey)) order.push(holderKey);
+				orders.set(holder, order);
+			}
 		}
 
-		if (typeof control.label === "string") prop.title = control.label;
-		if (control.options?.help) prop.description = control.options.help;
 		const apply = (target: SchemaObject) => {
 			if (control.options?.placeholder) {
 				target["x-placeholder"] = control.options.placeholder;
@@ -232,9 +269,15 @@ export function buildDisplaySchema(
 				target["x-widget"] = control.options.widget;
 			}
 		};
-		apply(prop);
-		const inner = optionalBranch(prop, schema);
-		if (inner) apply(inner);
+		for (const parent of holders) {
+			const prop = parent.properties?.[key];
+			if (!prop) continue;
+			if (typeof control.label === "string") prop.title = control.label;
+			if (control.options?.help) prop.description = control.options.help;
+			apply(prop);
+			const inner = optionalBranch(prop, schema);
+			if (inner) apply(inner);
+		}
 	}
 
 	for (const [parent, keys] of orders) {
@@ -258,8 +301,9 @@ export function buildDisplaySchema(
 
 	for (const hidden of hiddenPaths) {
 		const path = hidden.split("/");
-		const parent = parentOf(out, path, schema);
-		if (parent?.properties) delete parent.properties[path[path.length - 1]];
+		for (const parent of propertyHolders(out, path, schema)) {
+			if (parent.properties) delete parent.properties[path[path.length - 1]];
+		}
 	}
 
 	// row/column layout: carried on the schema as `x-ui.layout` / `x-ui.span` (read by the object input)
@@ -283,8 +327,11 @@ export function withHiddenDefaults(
 	let result = values;
 	for (const hidden of hiddenPaths) {
 		const path = hidden.split("/");
-		const parent = parentOf(structuredClone(schema), path, schema);
-		const def = parent?.properties?.[path[path.length - 1]]?.default;
+		const leaf = path[path.length - 1];
+		const holder = propertyHolders(structuredClone(schema), path, schema).find(
+			(parent) => parent.properties?.[leaf]?.default !== undefined,
+		);
+		const def = holder?.properties?.[leaf]?.default;
 		if (def === undefined || valueAt(result, path) !== undefined) continue;
 		if (path.length > 1 && !isRecord(valueAt(result, path.slice(0, -1)))) {
 			continue;

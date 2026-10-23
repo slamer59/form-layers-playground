@@ -127,6 +127,125 @@ describe("uischema", () => {
 	});
 });
 
+describe("nested detail controls", () => {
+	const nestedSchema: SchemaObject = {
+		type: "object",
+		properties: {
+			address: {
+				title: "Address",
+				discriminator: {
+					propertyName: "country",
+					mapping: { FR: "#/$defs/Fr", US: "#/$defs/Us" },
+				},
+				oneOf: [{ $ref: "#/$defs/Fr" }, { $ref: "#/$defs/Us" }],
+			},
+		},
+		$defs: {
+			Fr: {
+				type: "object",
+				properties: {
+					country: { const: "FR", type: "string" },
+					street: { type: "string", title: "Street" },
+					has_cedex: { type: "boolean", default: false },
+					cedex: {
+						anyOf: [{ type: "string" }, { type: "null" }],
+						default: null,
+						title: "CEDEX",
+					},
+					secret: { type: "string", default: "s3" },
+				},
+			},
+			Us: {
+				type: "object",
+				properties: {
+					country: { const: "US", type: "string" },
+					street: { type: "string", title: "Street" },
+					apartment: { type: "boolean", default: false },
+					unit: { anyOf: [{ type: "string" }, { type: "null" }], default: null },
+				},
+			},
+		},
+	};
+
+	const shasCedex = {
+		properties: { has_cedex: { const: true } },
+		required: ["has_cedex"],
+	};
+
+	const nestedUi: UiSchema = {
+		type: "VerticalLayout",
+		elements: [
+			{
+				type: "Control",
+				scope: "#/properties/address",
+				label: "Delivery address",
+				options: {
+					widget: "select",
+					detail: {
+						type: "VerticalLayout",
+						elements: [
+							{
+								type: "Control",
+								scope: "#/properties/address/properties/cedex",
+								label: "CEDEX code",
+								options: {
+									help: "Business mail routing code",
+									placeholder: "CEDEX 09",
+									widget: "input",
+								},
+								rule: {
+									effect: "SHOW",
+									condition: { scope: "#/properties/address", schema: shasCedex },
+								},
+							},
+							{
+								type: "Control",
+								scope: "#/properties/address/properties/secret",
+								options: { hidden: true },
+							},
+						],
+					},
+				},
+			},
+		],
+	};
+
+	test("flattening descends into options.detail with inherited rules", () => {
+		const flat = evaluateHidden(nestedUi, { address: { has_cedex: false } }, nestedSchema);
+		expect(flat.sort()).toEqual(["address/cedex", "address/secret"]);
+		expect(evaluateHidden(nestedUi, { address: { has_cedex: true } }, nestedSchema)).toEqual([
+			"address/secret",
+		]);
+	});
+
+	test("nested labels, help, placeholder and widget apply to every union branch", () => {
+		const out = buildDisplaySchema(nestedSchema, nestedUi);
+		const fr = out.properties?.address.oneOf?.[0];
+		expect(fr?.properties?.cedex.title).toBe("CEDEX code");
+		expect(fr?.properties?.cedex.description).toBe("Business mail routing code");
+		expect(fr?.properties?.cedex["x-placeholder"]).toBe("CEDEX 09");
+		expect(fr?.properties?.cedex["x-widget"]).toBe("input");
+		const inner = fr?.properties?.cedex.anyOf?.[0];
+		expect(inner?.["x-placeholder"]).toBe("CEDEX 09");
+		expect(inner?.["x-widget"]).toBe("input");
+		// nested ordering: detail Controls come first in their parent
+		expect(Object.keys(fr?.properties ?? {})).toEqual([
+			"cedex",
+			"secret",
+			"country",
+			"street",
+			"has_cedex",
+		]);
+	});
+
+	test("a hidden nested path is removed from the display schema's union branches", () => {
+		const out = buildDisplaySchema(nestedSchema, nestedUi, ["address/cedex"]);
+		expect(out.properties?.address.oneOf?.[0].properties).not.toHaveProperty("cedex");
+		expect(out.properties?.address.oneOf?.[1].properties).not.toHaveProperty("cedex");
+		expect(out.properties?.address.oneOf?.[0].properties).toHaveProperty("street");
+	});
+});
+
 describe("row layout", () => {
 	const rowsUi: UiSchema = {
 		type: "VerticalLayout",
