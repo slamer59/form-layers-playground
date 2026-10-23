@@ -277,3 +277,135 @@ def test_api_fields_includes_nested(client):
     assert f["name"]["type"] == "str" and f["address"]["type"] == "union"
     assert f["address.FR.postal_code"]["required"] is True
     assert f["billing_address.US.zip"]["limits"] == {}
+
+
+# ---- 3. nested layouts: rows/columns/spans per object or union branch ------------------------ #
+NESTED = {
+    "nested_layouts": {
+        "address": [
+            {"columns": 2, "fields": ["postal_code", "city"]},
+            {"columns": 2, "fields": ["state", "zip"]},
+        ],
+        "billing_address": [{"columns": 1, "fields": ["street"]}],
+    }
+}
+
+
+def branches(schema, name="address"):
+    """country -> branch object the parent property's refs resolve to."""
+    defs = schema["$defs"]
+    out = {}
+    for ref in schema["properties"][name]["oneOf"]:
+        obj = defs[ref["$ref"].rsplit("/", 1)[-1]]
+        out[obj["properties"]["country"]["const"]] = obj
+    return out
+
+
+def rows(*specs):
+    return [{"columns": c, "fields": f} for c, f in specs]
+
+
+def test_check_overlay_accepts_nested_layouts():
+    assert check_overlay(AddressBook, FormOverlay.model_validate(NESTED)) == []
+
+
+@pytest.mark.parametrize("bad,frag", [
+    ({"nested_layouts": {"nope": [{"fields": ["street"]}]}}, "unknown parent"),
+    ({"nested_layouts": {"name": [{"fields": ["x"]}]}}, "unknown parent"),       # scalar parent
+    ({"nested_layouts": {"address.nope": [{"fields": ["street"]}]}}, "unknown parent"),
+    ({"nested_layouts": {"address": [{"fields": ["nope"]}]}}, "unknown field"),
+    ({"nested_layouts": {"address": [{"fields": ["city"]}, {"fields": ["city"]}]}}, "two rows"),
+    ({"nested_layouts": {"address": [{"fields": ["city", "city"]}]}}, "two rows"),
+    ({"nested_layouts": {"address": [{"columns": 2, "fields": ["city"]}]},
+      "fields": {"address.city": {"span": 3}}}, "span"),
+    ({"nested_layouts": {"address": [{"fields": ["street"]}],
+                         "billing_address": [{"fields": ["nope"]}]}}, "nested_layouts[billing_address]"),
+])
+def test_check_overlay_rejects_nested_layouts(bad, frag):
+    errs = check_overlay(AddressBook, FormOverlay.model_validate(bad))
+    assert any(frag in e for e in errs), errs
+
+
+@pytest.mark.parametrize("cols", [0, 5])
+def test_nested_layout_columns_range(cols):
+    with pytest.raises(ValueError):
+        FormOverlay.model_validate({"nested_layouts": {"address": [{"columns": cols, "fields": ["city"]}]}})
+
+
+def test_resolve_puts_filtered_nested_layouts_on_every_branch():
+    schema = resolve(AddressBook, FormOverlay.model_validate(NESTED), "t").schema_
+    delivery = branches(schema)
+    assert delivery["FR"]["x-ui"]["layout"] == rows((2, ["postal_code", "city"]))
+    assert delivery["DE"]["x-ui"]["layout"] == rows((2, ["postal_code", "city"]))
+    assert delivery["JP"]["x-ui"]["layout"] == rows((2, ["postal_code", "city"]))
+    assert delivery["US"]["x-ui"]["layout"] == rows((2, ["city"]), (2, ["state", "zip"]))
+    # the refs the renderers follow carry the layout (in $defs)
+    for ref in schema["properties"]["address"]["oneOf"]:
+        assert schema["$defs"][ref["$ref"].rsplit("/", 1)[-1]]["x-ui"]["layout"]
+    billing = branches(schema, "billing_address")
+    assert all(b["x-ui"]["layout"] == rows((1, ["street"])) for b in billing.values())
+
+
+def test_nested_layout_drops_rows_empty_for_a_branch():
+    overlay = FormOverlay.model_validate({"nested_layouts": {"address": [
+        {"columns": 2, "fields": ["state", "zip"]},
+        {"columns": 2, "fields": ["city"]},
+    ]}})
+    delivery = branches(resolve(AddressBook, overlay, "t").schema_)
+    assert delivery["US"]["x-ui"]["layout"] == rows((2, ["state", "zip"]), (2, ["city"]))
+    # FR/DE/JP declare neither state nor zip: that row disappears, the city row stays
+    for country in ("FR", "DE", "JP"):
+        assert delivery[country]["x-ui"]["layout"] == rows((2, ["city"]))
+
+
+def test_nested_layout_on_a_plain_nested_object():
+    overlay = FormOverlay.model_validate(
+        {"nested_layouts": {"address": [{"columns": 2, "fields": ["street", "zip"]}]}})
+    schema = resolve(FORMS["nasty"], overlay, "n").schema_
+    ref = schema["properties"]["address"]["$ref"]
+    assert schema["$defs"][ref.rsplit("/", 1)[-1]]["x-ui"]["layout"] == rows((2, ["street", "zip"]))
+
+
+def test_resolve_leaves_a_parent_without_an_entry_untouched():
+    overlay = FormOverlay.model_validate(
+        {"nested_layouts": {"billing_address": [{"columns": 1, "fields": ["street"]}]}})
+    schema = resolve(AddressBook, overlay, "b").schema_
+    codes = {ref["$ref"] for ref in schema["properties"]["address"]["oneOf"]}
+    assert codes == {"#/$defs/FrAddress", "#/$defs/DeAddress", "#/$defs/UsAddress", "#/$defs/JpAddress"}
+    assert schema["$defs"]["DeAddress"]["x-ui"]["layout"] == rows((3, ["postal_code", "city"]))
+    assert schema["$defs"]["UsAddress"]["x-ui"]["layout"] == rows((2, ["city", "state"]), (2, ["zip"]))
+
+
+def test_nested_layout_applies_overlay_span_to_branch_fields():
+    overlay = FormOverlay.model_validate({
+        "fields": {"address.city": {"span": 2}},
+        "nested_layouts": {"address": [{"columns": 3, "fields": ["city", "postal_code"]}]},
+    })
+    delivery = branches(resolve(AddressBook, overlay, "s").schema_)
+    for country, branch in delivery.items():
+        assert branch["x-ui"]["layout"] == rows(
+            (3, ["city", "postal_code"] if country != "US" else ["city"]))
+        assert branch["properties"]["city"]["x-ui"]["span"] == 2
+
+
+def test_merge_replaces_nested_layouts_per_parent():
+    product = FormOverlay.model_validate({"nested_layouts": {
+        "address": [{"columns": 1, "fields": ["city"]}],
+        "billing_address": [{"columns": 2, "fields": ["street"]}],
+    }})
+    client = FormOverlay.model_validate({"nested_layouts": {
+        "billing_address": [{"columns": 3, "fields": ["zip"]}],
+    }})
+    merged = merge(product, client)
+    assert [r.model_dump() for r in merged.nested_layouts["address"]] == rows((1, ["city"]))
+    assert [r.model_dump() for r in merged.nested_layouts["billing_address"]] == rows((3, ["zip"]))
+
+
+def test_nested_layouts_survive_the_store_round_trip(store):
+    assert store.save_overlay("acme", "address", FormOverlay.model_validate(NESTED)) == []
+    loaded = store.get_overlay("acme", "address")
+    assert {parent: [r.model_dump() for r in entries]
+            for parent, entries in loaded.nested_layouts.items()} == {
+        "address": rows((2, ["postal_code", "city"]), (2, ["state", "zip"])),
+        "billing_address": rows((1, ["street"])),
+    }

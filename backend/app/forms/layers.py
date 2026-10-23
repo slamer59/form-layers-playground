@@ -16,7 +16,9 @@ so the form and the server can never disagree.
 """
 from __future__ import annotations
 
+import copy
 import json
+import re
 from functools import lru_cache
 from typing import Annotated, Any, Literal, Union, get_args, get_origin
 import types as _types
@@ -165,6 +167,10 @@ class FormOverlay(BaseModel):
     # rows top to bottom; fields not listed follow, one per 1-column row, in `order`/schema order.
     # A layer with a layout REPLACES the layout of the layers below (rows are not mergeable).
     layout: list[LayoutRow] | None = None
+    # Rows for an object/union container, keyed by its dotted path (`address`, `payment.card`).
+    # Fields are relative to that container. A row may name a field only one union branch declares;
+    # other branches drop it. A layer with an entry REPLACES lower layers' entry for that parent only.
+    nested_layouts: dict[str, list[LayoutRow]] = {}
     rules: list[RuleSpec] = []
 
 
@@ -198,6 +204,32 @@ def lookup(schema: dict, path: tuple[str, ...]) -> list[tuple[dict, bool]]:
                 for o in object_schemas(parent["properties"][seg], defs)]
     return [(o["properties"][path[-1]], path[-1] in o.get("required", []))
             for o in objs if path[-1] in o.get("properties", {})]
+
+
+def _property_objects(prop: dict, defs: dict) -> list[tuple[str | None, dict]]:
+    """(definition name, object schema) for every object `prop` can hold. The name is None for an
+    inline object. Unlike `object_schemas` this keeps the actual `$defs` objects, so callers can
+    mutate one branch's schema without going through a copy."""
+    node = _flatten_optional(prop)
+    if "$ref" in node:
+        key = node["$ref"].rsplit("/", 1)[-1]
+        target = defs.get(key)
+        return [(key, target)] if isinstance(target, dict) else []
+    for key in ("oneOf", "anyOf"):
+        if key in node:
+            return [o for m in node[key] if m.get("type") != "null" for o in _property_objects(m, defs)]
+    if len(node.get("allOf", [])) == 1 and "properties" not in node:
+        return _property_objects(node["allOf"][0], defs)
+    return [(None, node)] if "properties" in node else []
+
+
+def _parent_properties(schema: dict, path: tuple[str, ...], defs: dict) -> list[dict]:
+    """The property schema(s) of a dotted path, ready for a `nested_layouts` entry."""
+    holders = [schema]
+    for seg in path[:-1]:
+        holders = [obj for h in holders if seg in h.get("properties", {})
+                   for _, obj in _property_objects(h["properties"][seg], defs)]
+    return [h["properties"][path[-1]] for h in holders if path[-1] in h.get("properties", {})]
 
 
 # --------------------------------------------------------------------------- #
@@ -260,6 +292,35 @@ def check_overlay(base: type[BaseModel], overlay: FormOverlay) -> list[str]:
             span = overlay.fields.get(name, FieldOverlay()).span
             if span is not None and span > row.columns:
                 errors.append(f"{name}: span {span} is wider than its row ({row.columns} columns)")
+
+    for parent, rows in overlay.nested_layouts.items():
+        where = f"nested_layouts[{parent}]"
+        path = tuple(parent.split("."))
+        if not parent or any(not seg for seg in path):
+            errors.append(f"{where}: parent path can't be empty")
+            continue
+        props = _parent_properties(schema, path, schema.get("$defs", {}))
+        objs = [o for prop in props for _, o in _property_objects(prop, schema.get("$defs", {}))]
+        if not objs:
+            errors.append(f"{where}: unknown parent")
+            continue
+        declared = {name for obj in objs for name in obj.get("properties", {})}
+        placed: dict[str, int] = {}
+        for i, row in enumerate(rows):
+            for name in row.fields:
+                if name not in declared:
+                    errors.append(f"{where}: unknown field {name!r}")
+                    continue
+                if name in placed:
+                    errors.append(f"{where}: field {name!r} is already in two rows (row {placed[name]})")
+                    continue
+                placed[name] = i
+                span = overlay.fields.get(f"{parent}.{name}", FieldOverlay()).span
+                if span is not None and span > row.columns:
+                    errors.append(
+                        f"{where}: field {name!r}: span {span} is wider than its row ({row.columns} columns)")
+    errors[:] = list(dict.fromkeys(errors))
+
     for i, rule in enumerate(overlay.rules):
         ok = all([bool(declared(c.field, f"rules[{i}].when")) for c in rule.when])
         ok &= all([bool(declared(n, f"rules[{i}]")) for n in rule.show + rule.require])
@@ -281,14 +342,17 @@ def check_overlay(base: type[BaseModel], overlay: FormOverlay) -> list[str]:
 def merge(*overlays: FormOverlay) -> FormOverlay:
     fields: dict[str, dict] = {}
     order, rules, layout = None, [], None
+    nested: dict[str, list[LayoutRow]] = {}
     for ov in overlays:
         for name, fo in ov.fields.items():
             fields.setdefault(name, {}).update(fo.model_dump(exclude_none=True))
         order = ov.order or order
         layout = ov.layout or layout
+        # per-parent replacement: parents absent from a layer keep the entry below
+        nested.update(ov.nested_layouts)
         rules += ov.rules
     return FormOverlay(fields={k: FieldOverlay(**v) for k, v in fields.items()},
-                       order=order, layout=layout, rules=rules)
+                       order=order, layout=layout, nested_layouts=nested, rules=rules)
 
 
 # --------------------------------------------------------------------------- #
@@ -470,6 +534,104 @@ def _require_schema(rel: list[tuple[str, ...]], code: dict, level: tuple[str, ..
     return out
 
 
+def _filtered_rows(rows: list[LayoutRow], obj: dict) -> list[dict]:
+    """Rows of `obj`'s layout: fields it declares, in row order; rows left without fields dropped."""
+    declared = obj.get("properties", {})
+    out = []
+    for row in rows:
+        fields = [name for name in row.fields if name in declared]
+        if fields:
+            out.append({"columns": row.columns, "fields": fields})
+    return out
+
+
+def _repoint(node: Any, old: str, new: str) -> None:
+    """Rewrite `$ref`s (and discriminator mappings) from `old` to `new` inside one property schema."""
+    if isinstance(node, dict):
+        if node.get("$ref") == old:
+            node["$ref"] = new
+        mapping = node.get("mapping")
+        if isinstance(mapping, dict):
+            for k, v in mapping.items():
+                if v == old:
+                    mapping[k] = new
+        for v in node.values():
+            _repoint(v, old, new)
+    elif isinstance(node, list):
+        for v in node:
+            _repoint(v, old, new)
+
+
+def _clone_branch(prop: dict, defs: dict, key: str, parent: str, source: dict) -> str:
+    """Give `prop` its own copy of the pristine `source[key]` (another parent customised `defs[key]`)."""
+    base = f"{key}__" + re.sub(r"[^0-9A-Za-z_]+", "_", parent)
+    new, n = base, 2
+    while new in defs:
+        new, n = f"{base}_{n}", n + 1
+    defs[new] = copy.deepcopy(source[key])
+    _repoint(prop, f"#/$defs/{key}", f"#/$defs/{new}")
+    return new
+
+
+def _ref_counts(node: Any, counts: dict[str, int]) -> None:
+    """How often each `$defs` object is referenced in a schema (a count above one means it is shared)."""
+    if isinstance(node, dict):
+        ref = node.get("$ref")
+        if isinstance(ref, str) and ref.startswith("#/$defs/"):
+            key = ref.rsplit("/", 1)[-1]
+            counts[key] = counts.get(key, 0) + 1
+        for v in node.values():
+            _ref_counts(v, counts)
+    elif isinstance(node, list):
+        for v in node:
+            _ref_counts(v, counts)
+
+
+def _apply_nested_layouts(schema: dict, overlay: FormOverlay) -> None:
+    """Write every `nested_layouts[parent]` into the object schema(s) that parent property holds.
+
+    Rows are filtered per object (a union branch keeps only what it declares) and `x-ui.layout` is
+    merged over the object's existing hint. Branch objects share `$defs`: a branch used by a parent
+    the overlay does not customise is left untouched (the customised parent gets a clone), and two
+    customised parents never overwrite each other's layout."""
+    if not overlay.nested_layouts:
+        return
+    defs = schema.get("$defs", {})
+    pristine = copy.deepcopy(defs)
+    refs: dict[str, int] = {}
+    _ref_counts(schema, refs)
+
+    # Which overlay parents target each definition, decided before anything is mutated.
+    users: dict[str, list[str]] = {}
+    props: dict[str, list[dict]] = {}
+    for parent in overlay.nested_layouts:
+        props[parent] = _parent_properties(schema, tuple(parent.split(".")), defs)
+        for prop in props[parent]:
+            for key, _ in _property_objects(prop, defs):
+                if key is not None and parent not in users.setdefault(key, []):
+                    users[key].append(parent)
+
+    claimed: dict[str, str] = {}
+    for parent, rows in overlay.nested_layouts.items():
+        for prop in props[parent]:
+            for key, obj in _property_objects(prop, defs):
+                if key is not None:
+                    # shared with a parent the overlay leaves alone, or taken by another parent
+                    clone = key not in users or refs.get(key, 0) > len(users[key])
+                    if clone or claimed.get(key, parent) != parent:
+                        key = _clone_branch(prop, defs, key, parent, pristine)
+                        obj = defs[key]
+                    claimed[key] = parent
+                layout = _filtered_rows(rows, obj)
+                obj["x-ui"] = {**obj.get("x-ui", {}), "layout": layout}
+                for row in layout:
+                    for name in row["fields"]:
+                        span = overlay.fields.get(f"{parent}.{name}", FieldOverlay()).span
+                        if span is not None:
+                            field = obj["properties"][name]
+                            field["x-ui"] = {**field.get("x-ui", {}), "span": span}
+
+
 def resolve(base: type[BaseModel], overlay: FormOverlay, name: str = "") -> ResolvedForm:
     if errors := check_overlay(base, overlay):
         raise ValueError(f"Invalid overlay for {base.__name__}: {errors}")
@@ -486,6 +648,8 @@ def resolve(base: type[BaseModel], overlay: FormOverlay, name: str = "") -> Reso
     props = schema["properties"]
     for k in list(props):
         props[k] = _flatten_optional(props[k])
+
+    _apply_nested_layouts(schema, overlay)
 
     conds = []
     for r in overlay.rules:
@@ -505,6 +669,9 @@ def resolve(base: type[BaseModel], overlay: FormOverlay, name: str = "") -> Reso
         if fo.hidden:
             continue
         hints = props[fname].pop("x-ui", {})
+        if fname in overlay.nested_layouts and "layout" in hints:
+            # a plain nested object keeps its rows on the schema (the object renderer reads them)
+            props[fname]["x-ui"] = {"layout": hints["layout"]}
         control: dict = {"type": "Control", "scope": f"#/properties/{fname}"}
         if fo.label:
             control["label"] = fo.label

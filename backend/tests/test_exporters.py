@@ -1,4 +1,6 @@
 from app.forms.exporters import to_rjsf
+from app.forms.forms import AddressBook
+from app.forms.layers import FormOverlay, resolve
 
 
 def test_registration_acme(store):
@@ -40,3 +42,27 @@ def test_address_union_rjsf(store):
     assert "discriminator" not in str(r["schema"])
     assert r["schema"]["$defs"]["FrAddress"]["x-ui"]["layout"]
     assert "ui:layout" not in r["uiSchema"]       # globex has no overlay rows
+
+
+def test_rjsf_keeps_the_nested_branch_layout():
+    overlay = FormOverlay.model_validate({"nested_layouts": {
+        "address": [
+            {"columns": 2, "fields": ["postal_code", "city"]},
+            {"columns": 2, "fields": ["state", "zip"]},
+        ],
+        "billing_address": [{"columns": 1, "fields": ["street"]}],
+    }})
+    out = to_rjsf(resolve(AddressBook, overlay, "n"))
+    defs = out["schema"]["$defs"]
+
+    # the object template reads the branch's own x-ui.layout (schema["x-ui"].layout)
+    assert defs["FrAddress"]["x-ui"]["layout"] == [
+        {"columns": 2, "fields": ["postal_code", "city"]}]
+    assert defs["UsAddress"]["x-ui"]["layout"] == [
+        {"columns": 2, "fields": ["city"]}, {"columns": 2, "fields": ["state", "zip"]}]
+    billing = next(defs[ref["$ref"].rsplit("/", 1)[-1]]
+                   for ref in out["schema"]["properties"]["billing_address"]["oneOf"])
+    assert billing["x-ui"]["layout"] == [{"columns": 1, "fields": ["street"]}]
+    # every branch the address property dispatches to carries a layout
+    assert all(defs[ref["$ref"].rsplit("/", 1)[-1]]["x-ui"]["layout"]
+               for ref in out["schema"]["properties"]["address"]["oneOf"])
