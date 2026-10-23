@@ -262,7 +262,7 @@
         "ui:widget": "checkbox"
       },
       "allergies": {
-        "ui:widget": "select"
+        "ui:widget": "multiselect"
       },
       "ui:order": [
         "name",

@@ -613,7 +613,7 @@
         }
       },
       "tags": {
-        "ui:widget": "select"
+        "ui:widget": "multiselect"
       },
       "mode": {
         "ui:widget": "radio"

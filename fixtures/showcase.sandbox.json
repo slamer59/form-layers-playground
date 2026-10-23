@@ -404,6 +404,42 @@
         "format": "date",
         "type": "string"
       },
+      "input_otp": {
+        "default": "",
+        "pattern": "^\\d{0,6}$",
+        "title": "Input OTP",
+        "type": "string"
+      },
+      "input_group": {
+        "default": "acme",
+        "title": "Input group (URL)",
+        "type": "string"
+      },
+      "toggle": {
+        "default": false,
+        "title": "Toggle",
+        "type": "boolean"
+      },
+      "toggle_group": {
+        "default": "center",
+        "enum": [
+          "left",
+          "center",
+          "right"
+        ],
+        "title": "Toggle group",
+        "type": "string"
+      },
+      "native_select": {
+        "default": "medium",
+        "enum": [
+          "small",
+          "medium",
+          "large"
+        ],
+        "title": "Native select",
+        "type": "string"
+      },
       "address": {
         "discriminator": {
           "mapping": {
@@ -441,102 +477,348 @@
     "type": "VerticalLayout",
     "elements": [
       {
-        "type": "Control",
-        "scope": "#/properties/input_text",
+        "type": "HorizontalLayout",
+        "elements": [
+          {
+            "type": "Control",
+            "scope": "#/properties/input_text",
+            "options": {
+              "widget": "input",
+              "placeholder": "Type here"
+            }
+          }
+        ],
         "options": {
-          "widget": "input",
-          "placeholder": "Type here"
+          "columns": 1,
+          "spans": [
+            1
+          ]
         }
       },
       {
-        "type": "Control",
-        "scope": "#/properties/input_number",
+        "type": "HorizontalLayout",
+        "elements": [
+          {
+            "type": "Control",
+            "scope": "#/properties/input_number",
+            "options": {
+              "widget": "input"
+            }
+          }
+        ],
         "options": {
-          "widget": "input"
+          "columns": 1,
+          "spans": [
+            1
+          ]
         }
       },
       {
-        "type": "Control",
-        "scope": "#/properties/textarea",
+        "type": "HorizontalLayout",
+        "elements": [
+          {
+            "type": "Control",
+            "scope": "#/properties/textarea",
+            "options": {
+              "widget": "textarea"
+            }
+          }
+        ],
         "options": {
-          "widget": "textarea"
+          "columns": 1,
+          "spans": [
+            1
+          ]
         }
       },
       {
-        "type": "Control",
-        "scope": "#/properties/password",
+        "type": "HorizontalLayout",
+        "elements": [
+          {
+            "type": "Control",
+            "scope": "#/properties/password",
+            "options": {
+              "widget": "password"
+            }
+          }
+        ],
         "options": {
-          "widget": "password"
+          "columns": 1,
+          "spans": [
+            1
+          ]
         }
       },
       {
-        "type": "Control",
-        "scope": "#/properties/slider",
+        "type": "HorizontalLayout",
+        "elements": [
+          {
+            "type": "Control",
+            "scope": "#/properties/slider",
+            "options": {
+              "widget": "slider"
+            }
+          }
+        ],
         "options": {
-          "widget": "slider"
+          "columns": 1,
+          "spans": [
+            1
+          ]
         }
       },
       {
-        "type": "Control",
-        "scope": "#/properties/checkbox",
+        "type": "HorizontalLayout",
+        "elements": [
+          {
+            "type": "Control",
+            "scope": "#/properties/checkbox",
+            "options": {
+              "widget": "checkbox"
+            }
+          }
+        ],
         "options": {
-          "widget": "checkbox"
+          "columns": 1,
+          "spans": [
+            1
+          ]
         }
       },
       {
-        "type": "Control",
-        "scope": "#/properties/switch",
+        "type": "HorizontalLayout",
+        "elements": [
+          {
+            "type": "Control",
+            "scope": "#/properties/switch",
+            "options": {
+              "widget": "switch"
+            }
+          }
+        ],
         "options": {
-          "widget": "switch"
+          "columns": 1,
+          "spans": [
+            1
+          ]
         }
       },
       {
-        "type": "Control",
-        "scope": "#/properties/radio",
+        "type": "HorizontalLayout",
+        "elements": [
+          {
+            "type": "Control",
+            "scope": "#/properties/radio",
+            "options": {
+              "widget": "radio"
+            }
+          }
+        ],
         "options": {
-          "widget": "radio"
+          "columns": 1,
+          "spans": [
+            1
+          ]
         }
       },
       {
-        "type": "Control",
-        "scope": "#/properties/select",
+        "type": "HorizontalLayout",
+        "elements": [
+          {
+            "type": "Control",
+            "scope": "#/properties/select",
+            "options": {
+              "widget": "select"
+            }
+          }
+        ],
         "options": {
-          "widget": "select"
+          "columns": 1,
+          "spans": [
+            1
+          ]
         }
       },
       {
-        "type": "Control",
-        "scope": "#/properties/combobox",
+        "type": "HorizontalLayout",
+        "elements": [
+          {
+            "type": "Control",
+            "scope": "#/properties/combobox",
+            "options": {
+              "widget": "combobox"
+            }
+          }
+        ],
         "options": {
-          "widget": "combobox"
+          "columns": 1,
+          "spans": [
+            1
+          ]
         }
       },
       {
-        "type": "Control",
-        "scope": "#/properties/checkboxes",
+        "type": "HorizontalLayout",
+        "elements": [
+          {
+            "type": "Control",
+            "scope": "#/properties/checkboxes",
+            "options": {
+              "widget": "checkboxes"
+            }
+          }
+        ],
         "options": {
-          "widget": "checkboxes"
+          "columns": 1,
+          "spans": [
+            1
+          ]
         }
       },
       {
-        "type": "Control",
-        "scope": "#/properties/multiselect",
+        "type": "HorizontalLayout",
+        "elements": [
+          {
+            "type": "Control",
+            "scope": "#/properties/multiselect",
+            "options": {
+              "widget": "multiselect"
+            }
+          }
+        ],
         "options": {
-          "widget": "multiselect"
+          "columns": 1,
+          "spans": [
+            1
+          ]
         }
       },
       {
-        "type": "Control",
-        "scope": "#/properties/date_",
+        "type": "HorizontalLayout",
+        "elements": [
+          {
+            "type": "Control",
+            "scope": "#/properties/date_",
+            "options": {
+              "widget": "date"
+            }
+          }
+        ],
         "options": {
-          "widget": "date"
+          "columns": 1,
+          "spans": [
+            1
+          ]
         }
       },
       {
-        "type": "Control",
-        "scope": "#/properties/address",
+        "type": "HorizontalLayout",
+        "elements": [
+          {
+            "type": "Control",
+            "scope": "#/properties/input_otp",
+            "options": {
+              "widget": "input-otp",
+              "placeholder": "123456"
+            }
+          }
+        ],
         "options": {
-          "widget": "select"
+          "columns": 1,
+          "spans": [
+            1
+          ]
+        }
+      },
+      {
+        "type": "HorizontalLayout",
+        "elements": [
+          {
+            "type": "Control",
+            "scope": "#/properties/input_group",
+            "options": {
+              "widget": "input-group",
+              "placeholder": "example.com"
+            }
+          }
+        ],
+        "options": {
+          "columns": 1,
+          "spans": [
+            1
+          ]
+        }
+      },
+      {
+        "type": "HorizontalLayout",
+        "elements": [
+          {
+            "type": "Control",
+            "scope": "#/properties/toggle",
+            "options": {
+              "widget": "toggle"
+            }
+          }
+        ],
+        "options": {
+          "columns": 1,
+          "spans": [
+            1
+          ]
+        }
+      },
+      {
+        "type": "HorizontalLayout",
+        "elements": [
+          {
+            "type": "Control",
+            "scope": "#/properties/toggle_group",
+            "options": {
+              "widget": "toggle-group"
+            }
+          }
+        ],
+        "options": {
+          "columns": 1,
+          "spans": [
+            1
+          ]
+        }
+      },
+      {
+        "type": "HorizontalLayout",
+        "elements": [
+          {
+            "type": "Control",
+            "scope": "#/properties/native_select",
+            "options": {
+              "widget": "native-select"
+            }
+          }
+        ],
+        "options": {
+          "columns": 1,
+          "spans": [
+            1
+          ]
+        }
+      },
+      {
+        "type": "HorizontalLayout",
+        "elements": [
+          {
+            "type": "Control",
+            "scope": "#/properties/address",
+            "options": {
+              "widget": "select"
+            }
+          }
+        ],
+        "options": {
+          "columns": 1,
+          "spans": [
+            1
+          ]
         }
       }
     ]
@@ -945,6 +1227,42 @@
           "format": "date",
           "type": "string"
         },
+        "input_otp": {
+          "default": "",
+          "pattern": "^\\d{0,6}$",
+          "title": "Input OTP",
+          "type": "string"
+        },
+        "input_group": {
+          "default": "acme",
+          "title": "Input group (URL)",
+          "type": "string"
+        },
+        "toggle": {
+          "default": false,
+          "title": "Toggle",
+          "type": "boolean"
+        },
+        "toggle_group": {
+          "default": "center",
+          "enum": [
+            "left",
+            "center",
+            "right"
+          ],
+          "title": "Toggle group",
+          "type": "string"
+        },
+        "native_select": {
+          "default": "medium",
+          "enum": [
+            "small",
+            "medium",
+            "large"
+          ],
+          "title": "Native select",
+          "type": "string"
+        },
         "address": {
           "oneOf": [
             {
@@ -986,7 +1304,7 @@
         "ui:widget": "checkbox"
       },
       "switch": {
-        "ui:widget": "checkbox"
+        "ui:widget": "switch"
       },
       "radio": {
         "ui:widget": "radio"
@@ -995,16 +1313,33 @@
         "ui:widget": "select"
       },
       "combobox": {
-        "ui:widget": "select"
+        "ui:widget": "combobox"
       },
       "checkboxes": {
         "ui:widget": "checkboxes"
       },
       "multiselect": {
-        "ui:widget": "select"
+        "ui:widget": "multiselect"
       },
       "date_": {
         "ui:widget": "date"
+      },
+      "input_otp": {
+        "ui:widget": "inputOtp",
+        "ui:placeholder": "123456"
+      },
+      "input_group": {
+        "ui:widget": "inputGroup",
+        "ui:placeholder": "example.com"
+      },
+      "toggle": {
+        "ui:widget": "toggle"
+      },
+      "toggle_group": {
+        "ui:widget": "toggleGroup"
+      },
+      "native_select": {
+        "ui:widget": "nativeSelect"
       },
       "address": {
         "country": {
@@ -1049,8 +1384,186 @@
         "checkboxes",
         "multiselect",
         "date_",
+        "input_otp",
+        "input_group",
+        "toggle",
+        "toggle_group",
+        "native_select",
         "address",
         "*"
+      ],
+      "ui:layout": [
+        {
+          "columns": 1,
+          "fields": [
+            "input_text"
+          ],
+          "spans": [
+            1
+          ]
+        },
+        {
+          "columns": 1,
+          "fields": [
+            "input_number"
+          ],
+          "spans": [
+            1
+          ]
+        },
+        {
+          "columns": 1,
+          "fields": [
+            "textarea"
+          ],
+          "spans": [
+            1
+          ]
+        },
+        {
+          "columns": 1,
+          "fields": [
+            "password"
+          ],
+          "spans": [
+            1
+          ]
+        },
+        {
+          "columns": 1,
+          "fields": [
+            "slider"
+          ],
+          "spans": [
+            1
+          ]
+        },
+        {
+          "columns": 1,
+          "fields": [
+            "checkbox"
+          ],
+          "spans": [
+            1
+          ]
+        },
+        {
+          "columns": 1,
+          "fields": [
+            "switch"
+          ],
+          "spans": [
+            1
+          ]
+        },
+        {
+          "columns": 1,
+          "fields": [
+            "radio"
+          ],
+          "spans": [
+            1
+          ]
+        },
+        {
+          "columns": 1,
+          "fields": [
+            "select"
+          ],
+          "spans": [
+            1
+          ]
+        },
+        {
+          "columns": 1,
+          "fields": [
+            "combobox"
+          ],
+          "spans": [
+            1
+          ]
+        },
+        {
+          "columns": 1,
+          "fields": [
+            "checkboxes"
+          ],
+          "spans": [
+            1
+          ]
+        },
+        {
+          "columns": 1,
+          "fields": [
+            "multiselect"
+          ],
+          "spans": [
+            1
+          ]
+        },
+        {
+          "columns": 1,
+          "fields": [
+            "date_"
+          ],
+          "spans": [
+            1
+          ]
+        },
+        {
+          "columns": 1,
+          "fields": [
+            "input_otp"
+          ],
+          "spans": [
+            1
+          ]
+        },
+        {
+          "columns": 1,
+          "fields": [
+            "input_group"
+          ],
+          "spans": [
+            1
+          ]
+        },
+        {
+          "columns": 1,
+          "fields": [
+            "toggle"
+          ],
+          "spans": [
+            1
+          ]
+        },
+        {
+          "columns": 1,
+          "fields": [
+            "toggle_group"
+          ],
+          "spans": [
+            1
+          ]
+        },
+        {
+          "columns": 1,
+          "fields": [
+            "native_select"
+          ],
+          "spans": [
+            1
+          ]
+        },
+        {
+          "columns": 1,
+          "fields": [
+            "address"
+          ],
+          "spans": [
+            1
+          ]
+        }
       ]
     }
   }

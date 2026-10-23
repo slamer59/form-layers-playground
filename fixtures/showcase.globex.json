@@ -404,6 +404,42 @@
         "format": "date",
         "type": "string"
       },
+      "input_otp": {
+        "default": "",
+        "pattern": "^\\d{0,6}$",
+        "title": "Input OTP",
+        "type": "string"
+      },
+      "input_group": {
+        "default": "acme",
+        "title": "Input group (URL)",
+        "type": "string"
+      },
+      "toggle": {
+        "default": false,
+        "title": "Toggle",
+        "type": "boolean"
+      },
+      "toggle_group": {
+        "default": "center",
+        "enum": [
+          "left",
+          "center",
+          "right"
+        ],
+        "title": "Toggle group",
+        "type": "string"
+      },
+      "native_select": {
+        "default": "medium",
+        "enum": [
+          "small",
+          "medium",
+          "large"
+        ],
+        "title": "Native select",
+        "type": "string"
+      },
       "address": {
         "discriminator": {
           "mapping": {
@@ -530,6 +566,43 @@
         "scope": "#/properties/date_",
         "options": {
           "widget": "date"
+        }
+      },
+      {
+        "type": "Control",
+        "scope": "#/properties/input_otp",
+        "options": {
+          "widget": "input-otp",
+          "placeholder": "123456"
+        }
+      },
+      {
+        "type": "Control",
+        "scope": "#/properties/input_group",
+        "options": {
+          "widget": "input-group",
+          "placeholder": "example.com"
+        }
+      },
+      {
+        "type": "Control",
+        "scope": "#/properties/toggle",
+        "options": {
+          "widget": "toggle"
+        }
+      },
+      {
+        "type": "Control",
+        "scope": "#/properties/toggle_group",
+        "options": {
+          "widget": "toggle-group"
+        }
+      },
+      {
+        "type": "Control",
+        "scope": "#/properties/native_select",
+        "options": {
+          "widget": "native-select"
         }
       },
       {
@@ -945,6 +1018,42 @@
           "format": "date",
           "type": "string"
         },
+        "input_otp": {
+          "default": "",
+          "pattern": "^\\d{0,6}$",
+          "title": "Input OTP",
+          "type": "string"
+        },
+        "input_group": {
+          "default": "acme",
+          "title": "Input group (URL)",
+          "type": "string"
+        },
+        "toggle": {
+          "default": false,
+          "title": "Toggle",
+          "type": "boolean"
+        },
+        "toggle_group": {
+          "default": "center",
+          "enum": [
+            "left",
+            "center",
+            "right"
+          ],
+          "title": "Toggle group",
+          "type": "string"
+        },
+        "native_select": {
+          "default": "medium",
+          "enum": [
+            "small",
+            "medium",
+            "large"
+          ],
+          "title": "Native select",
+          "type": "string"
+        },
         "address": {
           "oneOf": [
             {
@@ -986,7 +1095,7 @@
         "ui:widget": "checkbox"
       },
       "switch": {
-        "ui:widget": "checkbox"
+        "ui:widget": "switch"
       },
       "radio": {
         "ui:widget": "radio"
@@ -995,16 +1104,33 @@
         "ui:widget": "select"
       },
       "combobox": {
-        "ui:widget": "select"
+        "ui:widget": "combobox"
       },
       "checkboxes": {
         "ui:widget": "checkboxes"
       },
       "multiselect": {
-        "ui:widget": "select"
+        "ui:widget": "multiselect"
       },
       "date_": {
         "ui:widget": "date"
+      },
+      "input_otp": {
+        "ui:widget": "inputOtp",
+        "ui:placeholder": "123456"
+      },
+      "input_group": {
+        "ui:widget": "inputGroup",
+        "ui:placeholder": "example.com"
+      },
+      "toggle": {
+        "ui:widget": "toggle"
+      },
+      "toggle_group": {
+        "ui:widget": "toggleGroup"
+      },
+      "native_select": {
+        "ui:widget": "nativeSelect"
       },
       "address": {
         "country": {
@@ -1049,6 +1175,11 @@
         "checkboxes",
         "multiselect",
         "date_",
+        "input_otp",
+        "input_group",
+        "toggle",
+        "toggle_group",
+        "native_select",
         "address",
         "*"
       ]
