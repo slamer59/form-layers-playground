@@ -19,7 +19,7 @@ Overlay YAML (per client, per form):
 Fields not listed land after, one per row. Resolved uischema with a layout is
 `VerticalLayout > HorizontalLayout{options:{columns, spans}} > Control`; without a layout it is the flat
 `VerticalLayout` described above. Rows collapse to one column under 561px in every renderer.
-Discriminated unions: the model hints `x-ui.layout` per branch (overlays only reach top-level fields).
+Discriminated unions: the model hints `x-ui.layout` per branch; overlays reach nested fields with dotted keys (`address.cedex`), shared by every branch declaring the field (order/layout stay top-level).
 
 ## Catalogue endpoints (the Python side publishes the choices)
 GET /api/types                  every type: default_widget, widgets, overlay properties, status editable|limited

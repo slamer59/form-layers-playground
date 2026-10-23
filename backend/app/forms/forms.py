@@ -1,14 +1,14 @@
 """Layer-0 Pydantic models (developers, in code). Framework-free.
 
 `nasty` is deliberately hostile to the overlay machinery. check_overlay/resolve
-in layers.py only understand FLAT fields (string/number/bool/enum/enum[]/date).
-For nested objects ($ref/$defs), discriminated unions (oneOf), list[Model],
-dict[str, int] and recursive models, the schema passes through untouched, so:
-  - a widget can't be validated against them (kind_of falls back to "string"),
-  - `choices` / `min` / `max` on their inner fields are not addressable,
-  - `required: true` on an Optional $ref field only strips the null branch,
-  - overlays can't re-label or hide nested properties (only top-level ones),
-  - show/require rules only look at top-level values.
+in layers.py address flat fields directly and the fields of plain nested models and
+discriminated unions with dotted keys (`address.cedex`): label, help, placeholder,
+widget, hidden, and (through a derived model) required, choices, min and max.
+Still out of reach:
+  - list[Model], dict[str, int] and recursive models (paths stop at them),
+  - a branch-specific path: a dotted key is shared by every branch declaring the field,
+  - order/layout/span, which stay top-level (a branch keeps its own x-ui.layout),
+  - rule conditions that mix two object levels, or show/require that crosses a level.
 """
 from __future__ import annotations
 
@@ -234,6 +234,11 @@ class Showcase(BaseModel):
         default_factory=list, title="Multi-select", json_schema_extra=ui(widget="multiselect")
     )
     date_: date | None = Field(None, title="Date")
+    input_otp: str = Field("", pattern=r"^\d{0,6}$", title="Input OTP", json_schema_extra=ui(widget="input-otp", placeholder="123456"))
+    input_group: str = Field("acme", title="Input group (URL)", json_schema_extra=ui(widget="input-group", placeholder="example.com"))
+    toggle: bool = Field(False, title="Toggle", json_schema_extra=ui(widget="toggle"))
+    toggle_group: Literal["left", "center", "right"] = Field("center", title="Toggle group", json_schema_extra=ui(widget="toggle-group"))
+    native_select: Literal["small", "medium", "large"] = Field("medium", title="Native select", json_schema_extra=ui(widget="native-select"))
     # discriminated union in the show-case too: pick the country, one branch sub-form shows
     address: AnyAddress = Field(title="Address", json_schema_extra=ui(widget="select"))
 

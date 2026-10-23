@@ -13,13 +13,18 @@ RJSF_WIDGETS: dict[str, str | None] = {
     "password": "password",
     "slider": "range",
     "checkbox": "checkbox",
-    "switch": "checkbox",      # RJSF core has no switch
+    "switch": "switch",        # custom shadcn Switch widget (frontend/src/renderers/rjsf/widgets.tsx)
     "radio": "radio",
     "select": "select",
-    "combobox": "select",
+    "combobox": "combobox",    # searchable Combobox (same custom registry)
     "checkboxes": "checkboxes",
-    "multiselect": "select",
+    "multiselect": "multiselect",
     "date": "date",
+    "input-otp": "inputOtp",
+    "input-group": "inputGroup",
+    "toggle": "toggle",
+    "toggle-group": "toggleGroup",
+    "native-select": "nativeSelect",
 }
 
 

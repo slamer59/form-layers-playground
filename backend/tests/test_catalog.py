@@ -23,10 +23,10 @@ def test_every_type_entry_has_the_same_keys():
 
 def test_scalar_types_list_their_alternatives_and_overlay_properties():
     t = by_id(type_catalog())
-    assert t["int"]["widgets"] == ["input", "slider"] and t["int"]["default_widget"] == "input"
+    assert t["int"]["widgets"] == ["input", "slider", "input-group"] and t["int"]["default_widget"] == "input"
     assert {"min", "max", "widget"} <= set(t["int"]["overlay"])
-    assert t["str"]["widgets"] == ["input", "textarea", "password"] and "placeholder" in t["str"]["overlay"]
-    assert t["bool"]["widgets"] == ["checkbox", "switch"]
+    assert t["str"]["widgets"] == ["input", "textarea", "password", "input-otp", "input-group"] and "placeholder" in t["str"]["overlay"]
+    assert t["bool"]["widgets"] == ["checkbox", "switch", "toggle"]
     assert t["literal_small"]["default_widget"] == "radio" and "choices" in t["literal_small"]["overlay"]
     assert t["literal_large"]["default_widget"] == "select"
     assert t["list_literal"]["widgets"] == ["checkboxes", "multiselect"]
@@ -46,12 +46,12 @@ def test_registration_field_capabilities():
     caps = field_capabilities(FORMS["registration"])
     age = caps["age"]
     assert age["type"] == "int" and age["required"] is True
-    assert age["widgets"] == ["input", "slider"] and age["default_widget"] == "input"
+    assert age["widgets"] == ["input", "slider", "input-group"] and age["default_widget"] == "input"
     assert age["limits"] == {"minimum": 0, "maximum": 120}
     assert caps["allergies"]["type"] == "list_literal" and "gluten" in caps["allergies"]["choices"]
     assert caps["comment"]["default_widget"] == "textarea"          # code-level x-ui hint wins
     assert caps["email"]["type"] == "str" and caps["email"]["required"] is False
-    assert caps["has_allergies"]["widgets"] == ["checkbox", "switch"]
+    assert caps["has_allergies"]["widgets"] == ["checkbox", "switch", "toggle"]
 
 
 def test_nasty_field_capabilities_classify_structures():
@@ -70,5 +70,5 @@ def test_api_publishes_both(client):
     types = client.get("/api/types").json()["types"]
     assert {e["id"] for e in types} >= {"str", "int", "bool", "nested", "union"}
     fields = client.get("/api/forms/registration/fields").json()["fields"]
-    assert fields["age"]["widgets"] == ["input", "slider"]
+    assert fields["age"]["widgets"] == ["input", "slider", "input-group"]
     assert client.get("/api/forms/nope/fields").status_code == 404

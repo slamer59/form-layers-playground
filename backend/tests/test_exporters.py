@@ -6,7 +6,7 @@ def test_registration_acme(store):
     sch, ui = r["schema"], r["uiSchema"]
     assert "comment" not in sch["properties"]                      # hidden dropped
     assert ui["age"]["ui:widget"] == "range"
-    assert ui["allergies"]["ui:widget"] == "select"
+    assert ui["allergies"]["ui:widget"] == "multiselect"
     assert ui["email"]["ui:title"] == "Work email"
     assert ui["email"]["ui:placeholder"] == "you@company.com"
     assert ui["ui:order"][:5] == ["name", "email", "age", "has_allergies", "allergies"]

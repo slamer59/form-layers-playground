@@ -3,7 +3,8 @@
 Framework-free. `type_catalog()` answers "which widgets and overlay properties does each Pydantic type
 offer" and `field_capabilities(model)` answers the same per field of one model, with the code-level limits
 an overlay may only tighten. Structural types (nested model, union, list[Model], dict, Enum class) are
-listed too, as `limited`: they pass through untouched and overlays only reach top-level fields.
+listed too, as `limited`: the type itself is not editable, but nested models and unions
+expose their inner fields through `nested_field_capabilities` (dotted overlay keys).
 """
 from __future__ import annotations
 
@@ -46,7 +47,7 @@ _FLAT: list[tuple[str, str, str, str, dict | None, str]] = [
 ]
 
 _LIMITED: list[tuple[str, str, str, str]] = [
-    ("nested", "nested model", "$ref object", "passes through; labels, widgets and choices of nested fields are not addressable yet"),
+    ("nested", "nested model", "$ref object", "the type itself is not editable; inner fields are addressable with dotted keys (see /fields)"),
     ("list_model", "list[Model]", "array of object", "passes through; the UI offers add, remove and reorder rows only"),
     ("union", "discriminated union", "oneOf", "passes through; the UI offers a branch selector"),
     ("dict", "dict[str, X]", "additionalProperties", "passes through; the UI offers key/value rows"),

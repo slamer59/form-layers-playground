@@ -256,11 +256,11 @@ def test_nested_catalogue_lists_branch_fields():
     caps = nested_field_capabilities(FORMS["address"])
     pc = caps["address.FR.postal_code"]
     assert pc["type"] == "str" and pc["required"] is True and pc["path"] == "address.postal_code"
-    assert pc["branch"] == "FR" and pc["widgets"] == ["input", "textarea", "password"]
+    assert pc["branch"] == "FR" and pc["widgets"] == ["input", "textarea", "password", "input-otp", "input-group"]
     assert caps["address.US.state"]["type"] == "literal_large" and caps["address.US.state"]["choices"][0] == "CA"
     assert caps["address.US.state"]["default_widget"] == "select"
     assert caps["address.FR.cedex"]["required"] is False
-    assert caps["address.FR.has_cedex"]["widgets"] == ["checkbox", "switch"]
+    assert caps["address.FR.has_cedex"]["widgets"] == ["checkbox", "switch", "toggle"]
     assert "address.DE.cedex" not in caps and "billing_address.JP.building_name" in caps
     assert caps["address.FR.country"]["type"] == "str" and caps["address.FR.country"]["choices"] == ["FR"]
 

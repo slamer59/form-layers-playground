@@ -41,6 +41,11 @@ WIDGETS: dict[str, set[str]] = {
     "checkboxes": {"enum[]"},
     "multiselect": {"enum[]"},
     "date": {"date"},
+    "input-otp": {"string"},
+    "input-group": {"string", "integer", "number"},
+    "toggle": {"boolean"},
+    "toggle-group": {"enum"},
+    "native-select": {"enum"},
 }
 
 
