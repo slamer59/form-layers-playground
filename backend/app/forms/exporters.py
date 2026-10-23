@@ -47,7 +47,19 @@ def to_rjsf(resolved: ResolvedForm) -> dict:
     order: list[str] = []
     conditionals: list[dict] = []
 
-    visible = {el["scope"].rsplit("/", 1)[-1]: el for el in resolved.uischema["elements"]}
+    rows: list[dict] = []
+    visible: dict[str, dict] = {}
+    for el in resolved.uischema["elements"]:
+        if el["type"] == "HorizontalLayout":
+            names = []
+            for c in el["elements"]:
+                names.append(c["scope"].rsplit("/", 1)[-1])
+                visible[names[-1]] = c
+            opts = el.get("options", {})
+            rows.append({"columns": opts.get("columns", len(names)), "fields": names,
+                         "spans": opts.get("spans", [1] * len(names))})
+        else:
+            visible[el["scope"].rsplit("/", 1)[-1]] = el
 
     # hidden fields (in the schema but absent from the uischema) are dropped
     for name in [n for n in props if n not in visible]:
@@ -87,6 +99,9 @@ def to_rjsf(resolved: ResolvedForm) -> dict:
                     del schema["required"]
 
     ui["ui:order"] = order + ["*"]
+    if rows:
+        # consumed by the ObjectFieldTemplate in src/renderers/rjsf (grid, one column on phones)
+        ui["ui:layout"] = rows
     if conditionals:
         schema["allOf"] = schema.get("allOf", []) + conditionals
     return {"schema": schema, "uiSchema": ui}

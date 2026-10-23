@@ -82,6 +82,7 @@ class FieldOverlay(BaseModel):
     placeholder: str | None = None
     widget: str | None = None
     hidden: bool | None = None          # hidden fields keep their default value
+    span: int | None = Field(None, ge=1)  # width in cells of its layout row (<= row columns)
 
     # validation: may only TIGHTEN what the code allows
     required: bool | None = None
@@ -130,10 +131,20 @@ class RuleSpec(BaseModel):
         return parts[0] if len(parts) == 1 else {"allOf": parts}
 
 
+class LayoutRow(BaseModel):
+    """One row of the form grid: `columns` equal cells, `fields` fill them left to right."""
+    model_config = ConfigDict(extra="forbid")
+    columns: int = Field(1, ge=1, le=4)
+    fields: list[str] = []
+
+
 class FormOverlay(BaseModel):
     model_config = ConfigDict(extra="forbid")
     fields: dict[str, FieldOverlay] = {}
     order: list[str] | None = None
+    # rows top to bottom; fields not listed follow, one per 1-column row, in `order`/schema order.
+    # A layer with a layout REPLACES the layout of the layers below (rows are not mergeable).
+    layout: list[LayoutRow] | None = None
     rules: list[RuleSpec] = []
 
 
@@ -178,6 +189,17 @@ def check_overlay(base: type[BaseModel], overlay: FormOverlay) -> list[str]:
 
     for name in overlay.order or []:
         known(name, "order")
+    placed: dict[str, int] = {}
+    for i, row in enumerate(overlay.layout or []):
+        for name in row.fields:
+            if not known(name, f"layout[{i}]"):
+                continue
+            if name in placed:
+                errors.append(f"layout[{i}]: field {name!r} is already in two rows (row {placed[name]})")
+            placed[name] = i
+            span = overlay.fields.get(name, FieldOverlay()).span
+            if span is not None and span > row.columns:
+                errors.append(f"{name}: span {span} is wider than its row ({row.columns} columns)")
     for i, rule in enumerate(overlay.rules):
         for c in rule.when:
             known(c.field, f"rules[{i}].when")
@@ -191,14 +213,15 @@ def check_overlay(base: type[BaseModel], overlay: FormOverlay) -> list[str]:
 # --------------------------------------------------------------------------- #
 def merge(*overlays: FormOverlay) -> FormOverlay:
     fields: dict[str, dict] = {}
-    order, rules = None, []
+    order, rules, layout = None, [], None
     for ov in overlays:
         for name, fo in ov.fields.items():
             fields.setdefault(name, {}).update(fo.model_dump(exclude_none=True))
         order = ov.order or order
+        layout = ov.layout or layout
         rules += ov.rules
     return FormOverlay(fields={k: FieldOverlay(**v) for k, v in fields.items()},
-                       order=order, rules=rules)
+                       order=order, layout=layout, rules=rules)
 
 
 # --------------------------------------------------------------------------- #
@@ -292,7 +315,7 @@ def resolve(base: type[BaseModel], overlay: FormOverlay, name: str = "") -> Reso
     shown_when = {f: r for r in overlay.rules for f in r.show}
     order = overlay.order or list(props)
     order += [f for f in props if f not in order]
-    elements = []
+    controls: dict[str, dict] = {}
     for fname in order:
         fo = overlay.fields.get(fname, FieldOverlay())
         if fo.hidden:
@@ -309,10 +332,29 @@ def resolve(base: type[BaseModel], overlay: FormOverlay, name: str = "") -> Reso
         if fname in shown_when:
             control["rule"] = {"effect": "SHOW",
                                "condition": {"scope": "#", "schema": shown_when[fname].schema()}}
-        elements.append(control)
+        controls[fname] = control
 
+    elements = _layout_elements(overlay, controls)
     return ResolvedForm(model=model, schema_=schema,
                         uischema={"type": "VerticalLayout", "elements": elements})
+
+
+def _layout_elements(overlay: FormOverlay, controls: dict[str, dict]) -> list[dict]:
+    """Controls (visible ones, in order) -> flat list, or HorizontalLayout rows when a layout is set."""
+    if not overlay.layout:
+        return list(controls.values())
+    rows = [(r.columns, [n for n in r.fields if n in controls]) for r in overlay.layout]
+    listed = {n for r in overlay.layout for n in r.fields}
+    rows += [(1, [n]) for n in controls if n not in listed]
+    out = []
+    for columns, names in rows:
+        if not names:
+            continue        # all hidden: the row (its empty cells) is not rendered
+        spans = [min(overlay.fields.get(n, FieldOverlay()).span or 1, columns) for n in names]
+        out.append({"type": "HorizontalLayout",
+                    "elements": [controls[n] for n in names],
+                    "options": {"columns": columns, "spans": spans}})
+    return out
 
 
 # =========================================================================== #

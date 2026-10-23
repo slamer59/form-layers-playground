@@ -77,56 +77,91 @@
     "type": "VerticalLayout",
     "elements": [
       {
-        "type": "Control",
-        "scope": "#/properties/name",
-        "options": {
-          "widget": "input"
-        }
-      },
-      {
-        "type": "Control",
-        "scope": "#/properties/email",
-        "label": "Work email",
-        "options": {
-          "widget": "input",
-          "placeholder": "you@company.com"
-        }
-      },
-      {
-        "type": "Control",
-        "scope": "#/properties/age",
-        "options": {
-          "widget": "slider"
-        }
-      },
-      {
-        "type": "Control",
-        "scope": "#/properties/has_allergies",
-        "options": {
-          "widget": "checkbox"
-        }
-      },
-      {
-        "type": "Control",
-        "scope": "#/properties/allergies",
-        "options": {
-          "widget": "multiselect"
-        },
-        "rule": {
-          "effect": "SHOW",
-          "condition": {
-            "scope": "#",
-            "schema": {
-              "properties": {
-                "has_allergies": {
-                  "const": true
-                }
-              },
-              "required": [
-                "has_allergies"
-              ]
+        "type": "HorizontalLayout",
+        "elements": [
+          {
+            "type": "Control",
+            "scope": "#/properties/name",
+            "options": {
+              "widget": "input"
+            }
+          },
+          {
+            "type": "Control",
+            "scope": "#/properties/email",
+            "label": "Work email",
+            "options": {
+              "widget": "input",
+              "placeholder": "you@company.com"
             }
           }
+        ],
+        "options": {
+          "columns": 2,
+          "spans": [
+            1,
+            1
+          ]
+        }
+      },
+      {
+        "type": "HorizontalLayout",
+        "elements": [
+          {
+            "type": "Control",
+            "scope": "#/properties/age",
+            "options": {
+              "widget": "slider"
+            }
+          },
+          {
+            "type": "Control",
+            "scope": "#/properties/has_allergies",
+            "options": {
+              "widget": "checkbox"
+            }
+          }
+        ],
+        "options": {
+          "columns": 3,
+          "spans": [
+            2,
+            1
+          ]
+        }
+      },
+      {
+        "type": "HorizontalLayout",
+        "elements": [
+          {
+            "type": "Control",
+            "scope": "#/properties/allergies",
+            "options": {
+              "widget": "multiselect"
+            },
+            "rule": {
+              "effect": "SHOW",
+              "condition": {
+                "scope": "#",
+                "schema": {
+                  "properties": {
+                    "has_allergies": {
+                      "const": true
+                    }
+                  },
+                  "required": [
+                    "has_allergies"
+                  ]
+                }
+              }
+            }
+          }
+        ],
+        "options": {
+          "columns": 1,
+          "spans": [
+            1
+          ]
         }
       }
     ]
@@ -236,6 +271,39 @@
         "has_allergies",
         "allergies",
         "*"
+      ],
+      "ui:layout": [
+        {
+          "columns": 2,
+          "fields": [
+            "name",
+            "email"
+          ],
+          "spans": [
+            1,
+            1
+          ]
+        },
+        {
+          "columns": 3,
+          "fields": [
+            "age",
+            "has_allergies"
+          ],
+          "spans": [
+            2,
+            1
+          ]
+        },
+        {
+          "columns": 1,
+          "fields": [
+            "allergies"
+          ],
+          "spans": [
+            1
+          ]
+        }
       ]
     }
   }

@@ -6,6 +6,7 @@ registration:
     age:
       widget: slider
       min: 18.0
+      span: 2
     allergies:
       widget: multiselect
       choices:
@@ -19,6 +20,10 @@ registration:
   - age
   - has_allergies
   - allergies
+  layout:
+  - {columns: 2, fields: [name, email]}
+  - {columns: 3, fields: [age, has_allergies, comment]}
+  - {columns: 1, fields: [allergies]}
 feedback:
   fields:
     rating:
