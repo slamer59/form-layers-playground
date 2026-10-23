@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { LayoutEditor, badgesFor, type LayoutEditorProps } from "./LayoutEditor"
@@ -100,5 +100,76 @@ describe("LayoutEditor", () => {
     expect(p.onChange).toHaveBeenCalledTimes(1)
     expect(p.onChange.mock.calls[0][0].flatMap((r: LayoutRow) => r.fields)).toEqual(["name", "email", "age"])
     expect(p.onChange.mock.calls[0][0].find((r: LayoutRow) => r.fields.includes("age"))).toBeTruthy()
+  })
+})
+
+describe("LayoutEditor with nested rows", () => {
+  const nested: LayoutRow[] = [
+    { columns: 2, fields: ["address.postal_code", "address.city"] },
+    { columns: 2, fields: ["address.state", "address.zip"] },
+  ]
+  const mixed: LayoutRow[] = [
+    { columns: 2, fields: ["name", "email"] },
+    { columns: 2, fields: ["address.postal_code", "address.city"] },
+  ]
+
+  it("selects a nested tile by its dotted key", async () => {
+    const p = setup({ rows: nested })
+    await userEvent.click(screen.getByText("address.city"))
+    expect(p.onSelect).toHaveBeenCalledWith("address.city")
+  })
+
+  it("moves a nested tile between its own rows, keeping dotted keys", async () => {
+    const p = setup({ rows: nested })
+    const handle = screen.getByRole("button", { name: "Move address.city" })
+    act(() => handle.focus())
+    fireEvent.keyDown(handle, { code: "Space", key: " " }); await tick()
+    fireEvent.keyDown(document.activeElement ?? handle, { code: "ArrowDown", key: "ArrowDown" }); await tick()
+    fireEvent.keyDown(document.activeElement ?? handle, { code: "Space", key: " " }); await tick()
+    expect(p.onChange).toHaveBeenCalledTimes(1)
+    const rows = p.onChange.mock.calls[0][0] as LayoutRow[]
+    expect(rows.every((r) => r.fields.every((k) => k.startsWith("address.")))).toBe(true)
+    expect(rows[1].fields).toContain("address.city")
+    expect(rows.flatMap((r) => r.fields).sort()).toEqual(["address.city", "address.postal_code", "address.state", "address.zip"])
+  })
+
+  it("refuses a drag from a nested row onto a top-level row", async () => {
+    const p = setup({ rows: mixed })
+    const handle = screen.getByRole("button", { name: "Move address.city" })
+    act(() => handle.focus())
+    fireEvent.keyDown(handle, { code: "Space", key: " " }); await tick()
+    fireEvent.keyDown(document.activeElement ?? handle, { code: "ArrowUp", key: "ArrowUp" }); await tick()
+    fireEvent.keyDown(document.activeElement ?? handle, { code: "Space", key: " " }); await tick()
+    expect(p.onChange).not.toHaveBeenCalled()
+  })
+
+  it("reports the span of a selected nested tile with its dotted key", async () => {
+    const p = setup({ rows: nested, selected: "address.city" })
+    await userEvent.click(screen.getByRole("group", { name: "Width of address.city" }).querySelectorAll("button")[1])
+    expect(p.onSpan).toHaveBeenCalledWith("address.city", 2)
+  })
+})
+
+describe("LayoutEditor nested sections", () => {
+  const sections = { address: { label: "Address" }, billing_address: { label: "Billing address" } }
+  const sectioned: LayoutRow[] = [
+    { columns: 2, fields: ["name", "address"] },
+    { columns: 2, fields: ["address.postal_code", "address.city"] },
+    { columns: 1, fields: ["billing_address"] },
+  ]
+
+  it("renders a scope under its parent row with leaf names and dotted selection", async () => {
+    const p = setup({ rows: sectioned, sections })
+    const address = screen.getByRole("group", { name: "Address" })
+    expect(within(address).getByText("postal_code")).toBeTruthy()
+    expect(within(address).getByText("city")).toBeTruthy()
+    expect(screen.queryByText("address.postal_code")).toBeNull()
+    await userEvent.click(within(address).getByText("city"))
+    expect(p.onSelect).toHaveBeenCalledWith("address.city")
+  })
+
+  it("offers a dashed drop zone for a scope without rows", () => {
+    setup({ rows: sectioned, sections })
+    expect(screen.getByText("Drop a billing_address field here")).toBeTruthy()
   })
 })

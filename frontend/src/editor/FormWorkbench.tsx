@@ -19,7 +19,7 @@ import { EditableForm, type FieldTags } from "./EditableForm"
 import { FieldList } from "./FieldList"
 import { InspectorBody, type Dependency } from "./InspectorBody"
 import { LayoutEditor } from "./LayoutEditor"
-import { cleanLayout, fitSpans, layoutFromUischema, splitOverflow, type LayoutRow } from "./layout"
+import { canonicalLayout, cleanLayout, defaultLayout, fitSpans, layoutScope, splitOverflow, splitScopeRows, type LayoutRow } from "./layout"
 import { type FieldOverlay } from "./overlay"
 import { overlayToYaml } from "./overlayYaml"
 import { TypesTable } from "./TypesTable"
@@ -57,6 +57,8 @@ export function FormWorkbench({ form, client, renderer: initial = "tanstack", lo
   const [loadError, setLoadError] = useState<string | null>(null)
   const [edit, setEdit] = useState(false)
   const [sel, setSel] = useState<string | null>(null)
+  // Optimistic layout: shown immediately, dropped on success (reload brings the saved one) or on refusal.
+  const [pendingRows, setPendingRows] = useState<LayoutRow[] | null>(null)
   const [tab, setTab] = useState("overlay")
   const catalogue = useCatalogue(form)
   const catalogueItems = useMemo(() => catalogueFields(catalogue.fields), [catalogue.fields])
@@ -68,18 +70,24 @@ export function FormWorkbench({ form, client, renderer: initial = "tanstack", lo
       setSpec(s); setOverlay(o); setCode(c); setLoadError(null)
     } catch (e) { setLoadError((e as Error).message) }
   }, [form, client])
-  useEffect(() => { setSpec(null); setValue({}); setErrors([]); setSel(null); void reload() }, [reload])
+  useEffect(() => {
+    setSpec(null); setValue({}); setErrors([]); setSel(null); setPendingRows(null); void reload()
+  }, [reload])
 
   const persist = async (next: FormOverlay) => {
     try { await saveOverlay(client, form, next); setSaveError([]); await reload() }
     catch (e) { setSaveError(refusal(e)) }
   }
-  // Optimistic layout: shown immediately, dropped on success (reload brings the saved one) or on refusal (rollback).
-  const [pendingRows, setPendingRows] = useState<LayoutRow[] | null>(null)
-  const relayout = async (rows: LayoutRow[], fields = overlay.fields) => {
-    // a row never keeps a second line: overflow moves into its own row before saving
-    const fitted = fitSpans(rows, fields)
-    const split = splitOverflow(rows, (k) => fitted[k]?.span)
+  /**
+   * Save rows and show them until the reload lands. Without `only`, every row is reflowed;
+   * `only` restricts the split to rows of one object level (a span change reflows only its scope).
+   */
+  const relayout = async (rows: LayoutRow[], fields = overlay.fields, only?: string | null) => {
+    // canonical order groups each scope under its parent control; a row never keeps a second line
+    const ordered = canonicalLayout(rows, sections)
+    const fitted = fitSpans(ordered, fields)
+    const span = (k: string) => fitted[k]?.span
+    const split = only === undefined ? splitOverflow(ordered, span) : splitScopeRows(ordered, only, span)
     setPendingRows(split)
     try { await saveOverlay(client, form, { ...overlay, layout: split, fields: fitSpans(split, fitted) }); setSaveError([]); await reload() }
     catch (e) { setSaveError(refusal(e)) }
@@ -95,8 +103,8 @@ export function FormWorkbench({ form, client, renderer: initial = "tanstack", lo
     const fields = { ...(overlay.fields ?? {}) }
     const next = span > 1 ? { ...rest, span } : rest
     if (Object.keys(next).length) fields[key] = next; else delete fields[key]
-    // widening a field can overfill its row, so re-split the layout together with the new span
-    void relayout(cleanLayout(overlay.layout ?? layoutFromUischema(spec?.uischema), Object.keys(spec?.schema.properties ?? {})), fields)
+    // widening a field can overfill its row, so re-split only that object's rows together with the new span
+    void relayout(shownRows, fields, layoutScope(key))
   }
   const dependency: Dependency | null = useMemo(() => {
     const r = sel ? overlay.rules?.find((x) => x.show.includes(sel) && isSingleEq(x)) : undefined
@@ -119,11 +127,48 @@ export function FormWorkbench({ form, client, renderer: initial = "tanstack", lo
     return t
   }, [overlay])
 
+  // Direct children of every nested parent offered by the catalogue (union branches deduplicated).
+  const nestedChildren = useMemo(() => {
+    const out: Record<string, string[]> = {}
+    const seen = new Map<string, Set<string>>()
+    for (const item of catalogueItems) {
+      const parent = item.entry.parent
+      if (!parent || !item.key.startsWith(`${parent}.`)) continue
+      const leaf = item.key.slice(parent.length + 1)
+      const known = seen.get(parent) ?? new Set<string>()
+      if (known.has(leaf)) continue
+      known.add(leaf)
+      seen.set(parent, known)
+      ;(out[parent] ??= []).push(leaf)
+    }
+    return out
+  }, [catalogueItems])
+  // Required badges: the schema's top-level keys plus every nested key the catalogue marks required.
+  const requiredKeys = useMemo(() => {
+    const out = [...(spec?.schema.required ?? [])]
+    for (const item of catalogueItems) if (item.entry.required && !out.includes(item.key)) out.push(item.key)
+    return out
+  }, [catalogueItems, spec])
+  const sections = useMemo(() => Object.fromEntries(Object.keys(nestedChildren).map((parent) => {
+    const item = catalogueItems.find((i) => i.key === parent)
+    return [parent, { label: item?.title ?? parent }]
+  })), [catalogueItems, nestedChildren])
+  const initialRows = useMemo(() => {
+    if (!spec) return []
+    const keys = [
+      ...Object.keys(spec.schema.properties ?? {}),
+      ...Object.entries(nestedChildren).flatMap(([parent, leaves]) => leaves.map((leaf) => `${parent}.${leaf}`)),
+    ]
+    // a saved layout is authoritative; without one, rows include the nested branches' rows
+    const rows = overlay.layout ? cleanLayout(overlay.layout, keys) : defaultLayout(spec.schema, spec.uischema, nestedChildren)
+    return splitOverflow(canonicalLayout(rows, sections), (k) => overlay.fields?.[k]?.span)
+  }, [nestedChildren, overlay, sections, spec])
+  const shownRows = pendingRows ?? initialRows
+
   if (loadError) return <p role="alert" className="p-6 text-destructive">Could not load {form}/{client}: {loadError}</p>
   if (catalogue.error) return <p role="alert" className="p-6 text-destructive">Could not load the type catalogue for {form}: {catalogue.error}</p>
   if (!spec || !code || catalogue.loading) return <p className="p-6 text-muted-foreground">Loading…</p>
 
-  const props = spec.schema.properties
   const selectedField = sel ? findCatalogueField(catalogueItems, sel) : undefined
   const controllers = selectedField
     ? controllersFor(catalogueItems, selectedField).map((c) => ({
@@ -201,8 +246,8 @@ export function FormWorkbench({ form, client, renderer: initial = "tanstack", lo
           <div className="space-y-2">
             <p className="text-sm text-muted-foreground">Click a field (or its Edit pill) to edit how <b>{client}</b> sees it. Drag tiles between cells and rows to change the layout.</p>
             <LayoutEditor
-              rows={pendingRows ?? splitOverflow(cleanLayout(overlay.layout ?? layoutFromUischema(spec.uischema), Object.keys(props)), (k) => overlay.fields?.[k]?.span)}
-              fields={overlay.fields} rules={overlay.rules} required={spec.schema.required}
+              rows={shownRows} sections={sections}
+              fields={overlay.fields} rules={overlay.rules} required={requiredKeys}
               selected={sel} onSelect={select} onChange={(r) => void relayout(r)} onSpan={setSpan}
             />
           </div>

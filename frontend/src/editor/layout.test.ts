@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
-import { addRow, cleanLayout, deleteRow, dropIndex, fitSpans, layoutFromUischema, moveField, moveRow, setRowCols, spanOf, splitOverflow, type LayoutRow } from "./layout"
+import type { JsonSchema } from "@/schema-form/types/json-schema"
+import { addRow, canonicalLayout, cleanLayout, defaultLayout, deleteRow, dropIndex, fitSpans, layoutFromUischema, moveField, moveRow, setRowCols, spanOf, splitOverflow, splitScopeRows, type LayoutRow } from "./layout"
 
 const keys = ["name", "email", "age", "has_allergies", "allergies", "comment"]
 const rows = (): LayoutRow[] => [
@@ -125,4 +126,140 @@ describe("splitOverflow: a row never holds a second line of fields", () => {
     const rows = setRowCols([{ columns: 3, fields: ["a", "b", "c"] }, { columns: 1, fields: ["d"] }], 0, 1)
     expect(splitOverflow(rows).map((r) => r.fields)).toEqual([["a"], ["b"], ["c"], ["d"]])
   })
+})
+
+describe("scopes: rows hold fields of one object level", () => {
+  const keys = ["name", "email", "address.postal_code", "address.city", "billing_address.zip"]
+  const scoped = (): LayoutRow[] => [
+    { columns: 2, fields: ["name", "email"] },
+    { columns: 2, fields: ["address.postal_code", "address.city"] },
+    { columns: 1, fields: ["billing_address.zip"] },
+  ]
+
+  it("cleanLayout drops foreign keys from a mixed row, then appends them one per row", () =>
+    expect(cleanLayout([{ columns: 2, fields: ["name", "address.city"] }], ["name", "address.city"])).toEqual([
+      { columns: 2, fields: ["name"] },
+      { columns: 1, fields: ["address.city"] },
+    ]))
+  it("cleanLayout ignores unknown and duplicate dotted keys", () =>
+    expect(cleanLayout([
+      { columns: 2, fields: ["address.postal_code", "address.city"] },
+      { columns: 2, fields: ["address.city", "ghost", "name"] },
+    ], keys.slice(0, 4))).toEqual([
+      { columns: 2, fields: ["address.postal_code", "address.city"] },
+      { columns: 2, fields: ["name"] },
+      { columns: 1, fields: ["email"] },
+    ]))
+  it("moveField refuses another object's row and accepts an empty one", () => {
+    const rows = scoped()
+    expect(moveField(rows, "address.city", 0, null)).toEqual(rows)
+    expect(moveField(rows, "name", 1, 0)).toEqual(rows)
+    const withEmpty = [...rows, { columns: 2, fields: [] }]
+    expect(moveField(withEmpty, "address.city", 3, null)[3].fields).toEqual(["address.city"])
+  })
+  it("dropIndex is null across scopes and after the right field otherwise", () => {
+    const rows = scoped()
+    expect(dropIndex(rows, "name", "address.city")).toBeNull()
+    expect(dropIndex(rows, "address.postal_code", "address.city")).toEqual({ row: 1, index: 2 })
+  })
+  it("splitOverflow moves a foreign field into its own row", () =>
+    expect(splitOverflow([{ columns: 3, fields: ["name", "email", "address.city", "address.zip"] }])).toEqual([
+      { columns: 3, fields: ["name", "email"] },
+      { columns: 3, fields: ["address.city", "address.zip"] },
+    ]))
+  it("splitScopeRows reflows only the given scope", () => {
+    const rows: LayoutRow[] = [
+      { columns: 1, fields: ["name", "email"] },
+      { columns: 1, fields: ["address.city", "address.zip"] },
+    ]
+    expect(splitScopeRows(rows, "address", () => 1)).toEqual([rows[0], { columns: 1, fields: ["address.city"] }, { columns: 1, fields: ["address.zip"] }])
+    expect(splitScopeRows(rows, null, () => 1)).toEqual([{ columns: 1, fields: ["name"] }, { columns: 1, fields: ["email"] }, rows[1]])
+  })
+  it("fitSpans caps dotted keys against their row", () =>
+    expect(fitSpans([{ columns: 2, fields: ["address.city", "address.zip"] }], {
+      "address.city": { span: 3 }, "address.zip": { span: 1, label: "ZIP" },
+    })).toEqual({ "address.city": { span: 2 }, "address.zip": { label: "ZIP" } }))
+})
+
+describe("defaultLayout", () => {
+  const schema: JsonSchema = {
+    properties: {
+      name: { type: "string" },
+      address: { oneOf: [{ $ref: "#/$defs/Fr" }, { $ref: "#/$defs/Us" }] },
+    },
+    $defs: {
+      Fr: {
+        type: "object",
+        properties: { country: {}, street: {}, postal_code: {}, city: {} },
+        "x-ui": { layout: [{ columns: 2, fields: ["postal_code", "city"] }] },
+      },
+      Us: {
+        type: "object",
+        properties: { country: {}, street: {}, city: {}, state: {}, zip: {} },
+        "x-ui": { layout: [{ columns: 2, fields: ["city", "state"] }] },
+      },
+    },
+  }
+  const children = { address: ["country", "street", "postal_code", "city", "state", "zip"] }
+  const uischema = {
+    type: "VerticalLayout",
+    elements: [
+      { type: "Control", scope: "#/properties/name" },
+      { type: "Control", scope: "#/properties/address", options: { detail: { type: "VerticalLayout", elements: [
+        { type: "Control", scope: "#/properties/address/properties/cedex" },
+      ] } } },
+    ],
+  }
+
+  it("puts a branch's rows under its top-level field, with dotted keys", () =>
+    expect(defaultLayout(schema, uischema, children)).toEqual([
+      { columns: 1, fields: ["name"] },
+      { columns: 1, fields: ["address"] },
+      { columns: 2, fields: ["address.postal_code", "address.city"] },
+      { columns: 1, fields: ["address.country"] },
+      { columns: 1, fields: ["address.street"] },
+      { columns: 1, fields: ["address.state"] },
+      { columns: 1, fields: ["address.zip"] },
+      { columns: 1, fields: ["address.cedex"] },
+    ]))
+  it("keeps the uischema's horizontal top-level rows", () =>
+    expect(defaultLayout(undefined, { elements: [
+      { type: "HorizontalLayout", options: { columns: 2 }, elements: [
+        { type: "Control", scope: "#/properties/a" },
+        { type: "Control", scope: "#/properties/b" },
+      ] },
+      { type: "Control", scope: "#/properties/c" },
+    ] }, {})).toEqual([
+      { columns: 2, fields: ["a", "b"] },
+      { columns: 1, fields: ["c"] },
+    ]))
+})
+
+describe("canonicalLayout", () => {
+  it("groups a scope's rows directly after the row holding its parent control", () =>
+    expect(canonicalLayout([
+      { columns: 1, fields: ["name"] },
+      { columns: 2, fields: ["address.city"] },
+      { columns: 1, fields: ["address"] },
+      { columns: 1, fields: ["billing_address"] },
+      { columns: 1, fields: ["billing_address.zip"] },
+      { columns: 1, fields: ["address.street"] },
+    ], { address: {}, billing_address: {} })).toEqual([
+      { columns: 1, fields: ["name"] },
+      { columns: 1, fields: ["address"] },
+      { columns: 2, fields: ["address.city"] },
+      { columns: 1, fields: ["address.street"] },
+      { columns: 1, fields: ["billing_address"] },
+      { columns: 1, fields: ["billing_address.zip"] },
+    ]))
+  it("keeps empty rows in top-level order", () =>
+    expect(canonicalLayout([
+      { columns: 1, fields: ["address"] },
+      { columns: 2, fields: [] },
+      { columns: 1, fields: ["address.city"] },
+    ], { address: {} })).toEqual([
+      { columns: 1, fields: ["address"] },
+      { columns: 1, fields: ["address.city"] },
+      { columns: 2, fields: [] },
+    ]))
 })

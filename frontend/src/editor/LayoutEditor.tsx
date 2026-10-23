@@ -3,10 +3,10 @@ import {
   type Announcements, type CollisionDetection, type DragEndEvent, type KeyboardCoordinateGetter, type UniqueIdentifier,
 } from "@dnd-kit/core"
 import { GripVertical } from "lucide-react"
-import { useState, type CSSProperties } from "react"
+import { Fragment, useState, type CSSProperties } from "react"
 import { cn } from "@/lib/utils"
 import {
-  MAX_COLUMNS, addRow, deleteRow, dropIndex, freeCells, moveField, moveRow, setRowCols, spanOf, type LayoutRow,
+  MAX_COLUMNS, addRow, deleteRow, dropIndex, freeCells, layoutScope, moveField, moveRow, setRowCols, spanOf, type LayoutRow,
 } from "./layout"
 import type { FieldOverlay } from "./overlay"
 
@@ -22,6 +22,8 @@ export type LayoutEditorProps = {
   /** Called with the full next layout after any drop or row control. */
   onChange: (rows: LayoutRow[]) => void
   onSpan: (key: string, span: number) => void
+  /** Nested parents to render as sections under the row holding their control, keyed by dotted path. */
+  sections?: Record<string, { label: string }>
 }
 
 export type Badge = "hidden" | "required" | "overridden" | `depends on ${string}`
@@ -54,8 +56,8 @@ const BadgeList = ({ badges }: { badges: Badge[] }) => (
 const useCell = (id: string, data: Record<string, unknown>) => useDroppable({ id, data })
 const overRing = "outline outline-2 outline-primary outline-offset-1"
 
-function Tile({ id, span, columns, badges, selected, onSelect, onSpan }: {
-  id: string; span: number; columns: number; badges: Badge[]; selected: boolean; onSelect: () => void; onSpan: (n: number) => void
+function Tile({ id, label = id, span, columns, badges, selected, onSelect, onSpan }: {
+  id: string; label?: string; span: number; columns: number; badges: Badge[]; selected: boolean; onSelect: () => void; onSpan: (n: number) => void
 }) {
   const drag = useDraggable({ id: `f:${id}` })
   const drop = useCell(`f:${id}`, {})
@@ -80,7 +82,7 @@ function Tile({ id, span, columns, badges, selected, onSelect, onSpan }: {
           <GripVertical className="size-4" aria-hidden />
         </button>
         <button type="button" onClick={onSelect} aria-pressed={selected} className="min-w-0 flex-1 truncate text-left font-mono">
-          <span className={cn(badges.includes("hidden") && "line-through decoration-muted-foreground/50")}>{id}</span>
+          <span className={cn(badges.includes("hidden") && "line-through decoration-muted-foreground/50")}>{label}</span>
         </button>
       </div>
       {badges.length > 0 && <BadgeList badges={badges} />}
@@ -137,7 +139,7 @@ const collision: CollisionDetection = (args) => {
   return hit.length ? hit : closestCenter(args)
 }
 
-export function LayoutEditor({ rows, selected, onSelect, onChange, onSpan, ...meta }: LayoutEditorProps) {
+export function LayoutEditor({ rows, selected, onSelect, onChange, onSpan, sections, ...meta }: LayoutEditorProps) {
   const [active, setActive] = useState<string | null>(null)
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
@@ -162,33 +164,72 @@ export function LayoutEditor({ rows, selected, onSelect, onChange, onSpan, ...me
     if (!over) return
     const k = key(a.id)
     const [kind, r] = String(over.id).split(":")
+    const move = (ri: number, idx: number | null) => {
+      const next = moveField(rows, k, ri, idx)
+      if (next !== rows) onChange(next)
+    }
     if (kind === "f") {
       if (key(over.id) === k) return
       const d = dropIndex(rows, k, key(over.id))
-      return onChange(moveField(rows, k, d.row, d.index))
+      if (d) move(d.row, d.index)
+      return
     }
-    if (kind === "new") return onChange(moveField(rows, k, rows.length, null))
-    onChange(moveField(rows, k, Number(r), null))
+    if (kind === "new") return move(rows.length, null)
+    move(Number(r), null)
   }
   const spanFor = (k: string) => meta.fields?.[k]?.span
+  const scopedRows = (scope: string | null) =>
+    rows.flatMap((row, index) => {
+      const empty = row.fields.length === 0
+      const matches = scope === null ? empty || layoutScope(row.fields[0]) === null : !empty && layoutScope(row.fields[0]) === scope
+      return matches ? [{ row, index }] : []
+    })
+  const rowCells = (row: LayoutRow, index: number, scope: string | null) => (
+    <>
+      {row.fields.map((k) => (
+        <Tile
+          key={k} id={k} label={scope && k.startsWith(`${scope}.`) ? k.slice(scope.length + 1) : k}
+          span={spanOf(spanFor(k), row.columns)} columns={row.columns} badges={badgesFor(k, meta)}
+          selected={selected === k} onSelect={() => onSelect(k)} onSpan={(n) => onSpan(k, n)}
+        />
+      ))}
+      {Array.from({ length: freeCells(row, spanFor) }, (_, n) => <Slot key={`slot${n}`} row={index} n={n} />)}
+    </>
+  )
+  /** Sections whose parent control sits in this row (rows keep full dotted keys). */
+  const childScopes = (row: LayoutRow) => row.fields.filter((field) => sections?.[field] !== undefined)
+  const renderRow = (row: LayoutRow, index: number, scope: string | null) => (
+    <Fragment key={index}>
+      <RowBlock index={index} row={row} count={rows.length} rows={rows} onChange={onChange}>
+        {rowCells(row, index, scope)}
+      </RowBlock>
+      {childScopes(row).map((child) => renderSection(child))}
+    </Fragment>
+  )
+  function renderSection(scope: string): React.ReactNode {
+    const info = sections?.[scope]
+    if (!info) return null
+    const children = scopedRows(scope).filter(({ row }) => row.fields.length > 0 && layoutScope(row.fields[0]) === scope)
+    const name = scope.split(".").pop() ?? scope
+    return (
+      <fieldset key={scope} aria-label={info.label} className="ml-3 space-y-2 rounded-lg border border-dashed border-input p-2">
+        <legend className="px-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">{info.label}</legend>
+        {children.length === 0
+          ? <NewRow id={`new:${scope}`} label={`Drop ${/^[aeiou]/i.test(name) ? "an" : "a"} ${name} field here`} />
+          : children.map(({ row, index }) => renderRow(row, index, scope))}
+      </fieldset>
+    )
+  }
   return (
     <DndContext
       sensors={sensors} collisionDetection={collision} accessibility={{ announcements }}
       onDragStart={(e) => setActive(key(e.active.id))} onDragEnd={end} onDragCancel={() => setActive(null)}
     >
       <div aria-label="Form layout" className="space-y-2">
-        {rows.map((row, ri) => (
-          <RowBlock key={ri} index={ri} row={row} count={rows.length} rows={rows} onChange={onChange}>
-            {row.fields.map((k) => (
-              <Tile
-                key={k} id={k} span={spanOf(spanFor(k), row.columns)} columns={row.columns} badges={badgesFor(k, meta)}
-                selected={selected === k} onSelect={() => onSelect(k)} onSpan={(n) => onSpan(k, n)}
-              />
-            ))}
-            {Array.from({ length: freeCells(row, spanFor) }, (_, n) => <Slot key={`slot${n}`} row={ri} n={n} />)}
-          </RowBlock>
-        ))}
-        <NewRow onAdd={() => onChange(addRow(rows))} />
+        {sections && Object.keys(sections).length > 0
+          ? scopedRows(null).map(({ row, index }) => renderRow(row, index, null))
+          : rows.map((row, index) => renderRow(row, index, null))}
+        <NewRow id="new" label="+ Add a row, or drop a field here to give it its own row" onAdd={() => onChange(addRow(rows))} />
       </div>
       <DragOverlay>
         {active && <div className="rounded-md border bg-card px-3 py-1.5 font-mono text-sm shadow-lg">{active}</div>}
@@ -197,16 +238,12 @@ export function LayoutEditor({ rows, selected, onSelect, onChange, onSpan, ...me
   )
 }
 
-function NewRow({ onAdd }: { onAdd: () => void }) {
-  const { setNodeRef, isOver } = useCell("new", {})
-  return (
-    <button
-      ref={setNodeRef} type="button" onClick={onAdd}
-      className={cn("w-full rounded-lg border border-dashed p-2 text-sm text-muted-foreground hover:border-primary hover:text-primary", isOver && overRing)}
-    >
-      + Add a row, or drop a field here to give it its own row
-    </button>
-  )
+function NewRow({ id, label, onAdd }: { id: string; label: string; onAdd?: () => void }) {
+  const { setNodeRef, isOver } = useCell(id, {})
+  const className = cn("w-full rounded-lg border border-dashed p-2 text-sm text-muted-foreground", isOver && overRing)
+  return onAdd
+    ? <button ref={setNodeRef} type="button" onClick={onAdd} className={cn(className, "hover:border-primary hover:text-primary")}>{label}</button>
+    : <div ref={setNodeRef} className={className}>{label}</div>
 }
 
 function RowBlock({ index, row, count, rows, onChange, children }: {

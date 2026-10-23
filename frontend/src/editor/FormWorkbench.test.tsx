@@ -1,9 +1,10 @@
-import { cleanup, render, screen, waitFor } from "@testing-library/react"
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { SidebarProvider } from "@/components/ui/sidebar"
 import type { FieldCapability, Spec, TypeCapability } from "@/lib/api"
 import { FormWorkbench } from "./FormWorkbench"
+import type { LayoutRow } from "./layout"
 
 // The catalogue endpoints and the spec/overlay calls, all mocked: these tests never touch the network.
 const mocks = vi.hoisted(() => ({
@@ -90,5 +91,64 @@ describe("FormWorkbench catalogue", () => {
     await waitFor(() => expect(mocks.saveOverlay).toHaveBeenCalledWith("acme", "address", {
       fields: { "address.cedex": { label: "CEDEX code" } },
     }))
+  })
+})
+
+describe("FormWorkbench nested layout", () => {
+  const saved = { layout: [{ columns: 2, fields: ["name", "address"] }] }
+  const open = async () => {
+    render(<SidebarProvider><FormWorkbench form="address" client="acme" /></SidebarProvider>)
+    await userEvent.click(await screen.findByRole("button", { name: /^edit mode$/i }))
+  }
+
+  it("PUTs one layout with dotted nested keys, leaving the top-level row alone", async () => {
+    mocks.getOverlay.mockResolvedValue(saved)
+    await open()
+    const row = screen.getByRole("region", { name: "Row 2" })
+    await userEvent.click(within(row).getByRole("button", { name: "3" }))
+    await waitFor(() => expect(mocks.saveOverlay).toHaveBeenCalledTimes(1))
+    const body = mocks.saveOverlay.mock.calls[0][2] as { layout: LayoutRow[]; nested_layouts?: unknown }
+    expect(body).not.toHaveProperty("nested_layouts")
+    expect(body.layout[0]).toEqual({ columns: 2, fields: ["name", "address"] })
+    expect(body.layout.slice(1)).toEqual([
+      { columns: 3, fields: ["address.city"] },
+      { columns: 1, fields: ["address.has_cedex"] },
+      { columns: 1, fields: ["address.cedex"] },
+      { columns: 1, fields: ["address.unit"] },
+    ])
+  })
+
+  it("keeps the previous overlay and shows the 422 reasons", async () => {
+    mocks.getOverlay.mockResolvedValue(saved)
+    mocks.saveOverlay.mockRejectedValueOnce(Object.assign(new Error("422"), {
+      status: 422, body: { detail: ["layout[1]: field 'address.city' is already in two rows (row 0)"] },
+    }))
+    await open()
+    await userEvent.click(within(screen.getByRole("region", { name: "Row 2" })).getByRole("button", { name: "3" }))
+    const alert = await screen.findByRole("alert")
+    expect(alert.textContent).toContain("layout[1]: field 'address.city' is already in two rows")
+    await waitFor(() =>
+      expect(within(screen.getByRole("region", { name: "Row 2" })).getByRole("button", { name: "1" }).getAttribute("aria-pressed")).toBe("true"))
+    expect(mocks.getOverlay).toHaveBeenCalledTimes(1)
+  })
+
+  it("writes a nested span under its dotted key and reflows only that object", async () => {
+    mocks.getOverlay.mockResolvedValue({
+      layout: [{ columns: 2, fields: ["name", "address"] }, { columns: 2, fields: ["address.city", "address.cedex"] }],
+    })
+    await open()
+    await userEvent.click(screen.getByRole("button", { name: "city" }))
+    const width = screen.getByRole("group", { name: "Width of address.city" })
+    await userEvent.click(within(width).getAllByRole("button")[1])
+    await waitFor(() => expect(mocks.saveOverlay).toHaveBeenCalledTimes(1))
+    const body = mocks.saveOverlay.mock.calls[0][2] as { layout: LayoutRow[]; fields: Record<string, unknown> }
+    expect(body.fields).toEqual({ "address.city": { span: 2 } })
+    expect(body.layout).toEqual([
+      { columns: 2, fields: ["name", "address"] },
+      { columns: 2, fields: ["address.city"] },
+      { columns: 2, fields: ["address.cedex"] },
+      { columns: 1, fields: ["address.has_cedex"] },
+      { columns: 1, fields: ["address.unit"] },
+    ])
   })
 })
