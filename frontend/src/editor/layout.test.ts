@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { addRow, cleanLayout, deleteRow, dropIndex, fitSpans, layoutFromUischema, moveField, moveRow, setRowCols, spanOf, type LayoutRow } from "./layout"
+import { addRow, cleanLayout, deleteRow, dropIndex, fitSpans, layoutFromUischema, moveField, moveRow, setRowCols, spanOf, splitOverflow, type LayoutRow } from "./layout"
 
 const keys = ["name", "email", "age", "has_allergies", "allergies", "comment"]
 const rows = (): LayoutRow[] => [
@@ -100,4 +100,29 @@ describe("layoutFromUischema", () => {
       { type: "HorizontalLayout", options: { columns: 3 }, elements: [{ type: "Control", scope: "#/properties/a" }, { type: "Control", scope: "#/properties/b" }] },
       { type: "Control", scope: "#/properties/c" },
     ] })).toEqual([{ columns: 3, fields: ["a", "b"] }, { columns: 1, fields: ["c"] }]))
+})
+
+describe("splitOverflow: a row never holds a second line of fields", () => {
+  const spans = (m: Record<string, number>) => (k: string) => m[k]
+
+  it("moves fields that do not fit into a new row of the same width", () => {
+    expect(splitOverflow([{ columns: 2, fields: ["a", "b", "c"] }])).toEqual([
+      { columns: 2, fields: ["a", "b"] },
+      { columns: 2, fields: ["c"] },
+    ])
+  })
+  it("counts spans: a wide field that does not fit starts a new row", () => {
+    expect(splitOverflow([{ columns: 3, fields: ["a", "b", "c"] }], spans({ a: 2, b: 2 }))).toEqual([
+      { columns: 3, fields: ["a"] },
+      { columns: 3, fields: ["b", "c"] },
+    ])
+  })
+  it("leaves rows that fit, and empty rows, untouched", () => {
+    const rows = [{ columns: 3, fields: ["a", "b"] }, { columns: 2, fields: [] }]
+    expect(splitOverflow(rows)).toEqual(rows)
+  })
+  it("lowering the column count spills the extras into a following row", () => {
+    const rows = setRowCols([{ columns: 3, fields: ["a", "b", "c"] }, { columns: 1, fields: ["d"] }], 0, 1)
+    expect(splitOverflow(rows).map((r) => r.fields)).toEqual([["a"], ["b"], ["c"], ["d"]])
+  })
 })

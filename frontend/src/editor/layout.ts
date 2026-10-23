@@ -70,6 +70,28 @@ export const addRow = (rows: LayoutRow[]): LayoutRow[] => [...rows, { columns: 2
 /** Cells a field covers: its overlay span, at least 1, never more than the row's columns. */
 export const spanOf = (span: number | undefined, columns: number) => Math.min(Math.max(Number(span) || 1, 1), columns)
 
+/**
+ * A row never holds a second line of fields: whatever does not fit in `columns` cells (counting spans) moves
+ * into a following row of the same width. Run it after anything that can overfill a row: lowering the column
+ * count, dropping into a full row, widening a field, or loading a layout from the server.
+ */
+export function splitOverflow(rows: LayoutRow[], span: (key: string) => number | undefined = () => 1): LayoutRow[] {
+  const out: LayoutRow[] = []
+  for (const r of rows) {
+    if (r.fields.length === 0) { out.push(r); continue }
+    let cur: LayoutRow = { columns: r.columns, fields: [] }
+    let used = 0
+    for (const k of r.fields) {
+      const w = spanOf(span(k), r.columns)
+      if (used + w > r.columns) { out.push(cur); cur = { columns: r.columns, fields: [] }; used = 0 }
+      cur.fields.push(k)
+      used += w
+    }
+    out.push(cur)
+  }
+  return out
+}
+
 /** Empty cells to draw at the end of a row (a fully empty row shows all of its cells). */
 export function freeCells(row: LayoutRow, span: (key: string) => number | undefined): number {
   const used = row.fields.reduce((n, k) => n + spanOf(span(k), row.columns), 0)

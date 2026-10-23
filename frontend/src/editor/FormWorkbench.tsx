@@ -17,7 +17,7 @@ import { TanstackFormRenderer } from "@/renderers/tanstack"
 import { EditableForm, type FieldTags } from "./EditableForm"
 import { InspectorBody, type Dependency } from "./InspectorBody"
 import { LayoutEditor } from "./LayoutEditor"
-import { cleanLayout, fitSpans, layoutFromUischema, type LayoutRow } from "./layout"
+import { cleanLayout, fitSpans, layoutFromUischema, splitOverflow, type LayoutRow } from "./layout"
 import { type FieldOverlay, type JsonProp } from "./overlay"
 import { overlayToYaml } from "./overlayYaml"
 
@@ -70,9 +70,12 @@ export function FormWorkbench({ form, client, renderer: initial = "tanstack", lo
   }
   // Optimistic layout: shown immediately, dropped on success (reload brings the saved one) or on refusal (rollback).
   const [pendingRows, setPendingRows] = useState<LayoutRow[] | null>(null)
-  const relayout = async (rows: LayoutRow[]) => {
-    setPendingRows(rows)
-    try { await saveOverlay(client, form, { ...overlay, layout: rows, fields: fitSpans(rows, overlay.fields) }); setSaveError([]); await reload() }
+  const relayout = async (rows: LayoutRow[], fields = overlay.fields) => {
+    // a row never keeps a second line: overflow moves into its own row before saving
+    const fitted = fitSpans(rows, fields)
+    const split = splitOverflow(rows, (k) => fitted[k]?.span)
+    setPendingRows(split)
+    try { await saveOverlay(client, form, { ...overlay, layout: split, fields: fitSpans(split, fitted) }); setSaveError([]); await reload() }
     catch (e) { setSaveError(refusal(e)) }
     finally { setPendingRows(null) }
   }
@@ -83,7 +86,11 @@ export function FormWorkbench({ form, client, renderer: initial = "tanstack", lo
   }
   const setSpan = (key: string, span: number) => {
     const { span: _old, ...rest } = overlay.fields?.[key] ?? {}
-    setField(key, span > 1 ? { ...rest, span } : rest)
+    const fields = { ...(overlay.fields ?? {}) }
+    const next = span > 1 ? { ...rest, span } : rest
+    if (Object.keys(next).length) fields[key] = next; else delete fields[key]
+    // widening a field can overfill its row, so re-split the layout together with the new span
+    void relayout(cleanLayout(overlay.layout ?? layoutFromUischema(spec?.uischema), Object.keys(spec?.schema.properties ?? {})), fields)
   }
   const dependency: Dependency | null = useMemo(() => {
     const r = sel ? overlay.rules?.find((x) => x.show.includes(sel) && isSingleEq(x)) : undefined
@@ -171,7 +178,7 @@ export function FormWorkbench({ form, client, renderer: initial = "tanstack", lo
           <div className="space-y-2">
             <p className="text-sm text-muted-foreground">Click a field (or its Edit pill) to edit how <b>{client}</b> sees it. Drag tiles between cells and rows to change the layout.</p>
             <LayoutEditor
-              rows={pendingRows ?? cleanLayout(overlay.layout ?? layoutFromUischema(spec.uischema), Object.keys(props))}
+              rows={pendingRows ?? splitOverflow(cleanLayout(overlay.layout ?? layoutFromUischema(spec.uischema), Object.keys(props)), (k) => overlay.fields?.[k]?.span)}
               fields={overlay.fields} rules={overlay.rules} required={spec.schema.required}
               selected={sel} onSelect={select} onChange={(r) => void relayout(r)} onSpan={setSpan}
             />
