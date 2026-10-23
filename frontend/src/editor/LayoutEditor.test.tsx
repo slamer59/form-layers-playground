@@ -173,3 +173,52 @@ describe("LayoutEditor nested sections", () => {
     expect(screen.getByText("Drop a billing_address field here")).toBeTruthy()
   })
 })
+
+describe("LayoutEditor group reorder and numbering", () => {
+  const sections = { address: { label: "Address" }, billing_address: { label: "Billing address" } }
+  const rows: LayoutRow[] = [
+    { columns: 2, fields: ["name", "address"] },
+    { columns: 2, fields: ["address.postal_code", "address.city"] },
+    { columns: 1, fields: ["address.street"] },
+    { columns: 1, fields: ["billing_address"] },
+  ]
+
+  it("numbers top-level rows and section rows separately", () => {
+    setup({ rows, sections })
+    expect(screen.getByRole("region", { name: "Row 1" })).toBeTruthy()
+    expect(screen.getByRole("region", { name: "Row 2" })).toBeTruthy()
+    expect(screen.getByRole("region", { name: "address · 1" })).toBeTruthy()
+    expect(screen.getByRole("region", { name: "address · 2" })).toBeTruthy()
+    expect(screen.queryByRole("region", { name: "Row 3" })).toBeNull()
+  })
+
+  it("disables the move arrows at each scope's own edges", () => {
+    setup({ rows, sections })
+    expect(screen.getByRole("button", { name: "Move row 1 up" }).hasAttribute("disabled")).toBe(true)
+    expect(screen.getByRole("button", { name: "Move row 2 down" }).hasAttribute("disabled")).toBe(true)
+    expect(screen.getByRole("button", { name: "Move address · 1 up" }).hasAttribute("disabled")).toBe(true)
+    expect(screen.getByRole("button", { name: "Move address · 2 down" }).hasAttribute("disabled")).toBe(true)
+  })
+
+  it("moves a top-level row as a group with its section", async () => {
+    const p = setup({ rows, sections })
+    await userEvent.click(screen.getByRole("button", { name: "Move row 1 down" }))
+    expect(p.onChange).toHaveBeenLastCalledWith([
+      { columns: 1, fields: ["billing_address"] },
+      { columns: 2, fields: ["name", "address"] },
+      { columns: 2, fields: ["address.postal_code", "address.city"] },
+      { columns: 1, fields: ["address.street"] },
+    ])
+  })
+
+  it("moves a nested row only within its own section", async () => {
+    const p = setup({ rows, sections })
+    await userEvent.click(screen.getByRole("button", { name: "Move address · 1 down" }))
+    expect(p.onChange).toHaveBeenLastCalledWith([
+      rows[0],
+      { columns: 1, fields: ["address.street"] },
+      { columns: 2, fields: ["address.postal_code", "address.city"] },
+      rows[3],
+    ])
+  })
+})

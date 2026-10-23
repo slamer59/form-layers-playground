@@ -158,6 +158,34 @@ export function canonicalLayout(rows: LayoutRow[], sections: Record<string, unkn
   return out
 }
 
+/**
+ * Swap the whole top-level group of `index` with its neighbouring group. A group is the top-level
+ * row plus every nested row grouped under it (recursively, in canonical order); `sections` keeps
+ * the grouping identical to what `canonicalLayout` produces. Returns `rows` unchanged at the edges
+ * or when `index` is not a top-level row.
+ */
+export function moveGroup(rows: LayoutRow[], index: number, dir: number, sections: Record<string, unknown>): LayoutRow[] {
+  const ordered = canonicalLayout(rows, sections)
+  const row = rows[index]
+  const isTop = (r: LayoutRow | undefined) =>
+    !!r && (r.fields.length === 0 || layoutScope(r.fields[0]) === null)
+  if (!row || !isTop(row) || dir === 0) return rows
+  const start = ordered.indexOf(row)
+  if (start < 0) return rows
+  let end = start + 1
+  while (end < ordered.length && !isTop(ordered[end])) end++
+  if (dir < 0) {
+    let prev = start - 1
+    while (prev >= 0 && !isTop(ordered[prev])) prev--
+    if (prev < 0) return rows
+    return [...ordered.slice(0, prev), ...ordered.slice(start, end), ...ordered.slice(prev, start), ...ordered.slice(end)]
+  }
+  if (end >= ordered.length) return rows
+  let nextEnd = end + 1
+  while (nextEnd < ordered.length && !isTop(ordered[nextEnd])) nextEnd++
+  return [...ordered.slice(0, start), ...ordered.slice(end, nextEnd), ...ordered.slice(start, end), ...ordered.slice(nextEnd)]
+}
+
 /** Empty cells to draw at the end of a row (a fully empty row shows all of its cells). */
 export function freeCells(row: LayoutRow, span: (key: string) => number | undefined): number {
   const used = row.fields.reduce((n, k) => n + spanOf(span(k), row.columns), 0)

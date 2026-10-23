@@ -6,7 +6,7 @@ import { GripVertical } from "lucide-react"
 import { Fragment, useState, type CSSProperties } from "react"
 import { cn } from "@/lib/utils"
 import {
-  MAX_COLUMNS, addRow, deleteRow, dropIndex, freeCells, layoutScope, moveField, moveRow, setRowCols, spanOf, type LayoutRow,
+  MAX_COLUMNS, addRow, deleteRow, dropIndex, freeCells, layoutScope, moveField, moveGroup, moveRow, setRowCols, spanOf, type LayoutRow,
 } from "./layout"
 import type { FieldOverlay } from "./overlay"
 
@@ -198,14 +198,28 @@ export function LayoutEditor({ rows, selected, onSelect, onChange, onSpan, secti
   )
   /** Sections whose parent control sits in this row (rows keep full dotted keys). */
   const childScopes = (row: LayoutRow) => row.fields.filter((field) => sections?.[field] !== undefined)
-  const renderRow = (row: LayoutRow, index: number, scope: string | null) => (
-    <Fragment key={index}>
-      <RowBlock index={index} row={row} count={rows.length} rows={rows} onChange={onChange}>
-        {rowCells(row, index, scope)}
-      </RowBlock>
-      {childScopes(row).map((child) => renderSection(child))}
-    </Fragment>
-  )
+  const grouped = !!sections && Object.keys(sections).length > 0
+  const renderRow = (row: LayoutRow, index: number, scope: string | null) => {
+    // numbering and the ↓ edge are per scope: top-level rows count over top-level rows only
+    const siblings = grouped ? scopedRows(scope) : rows.map((r, i) => ({ row: r, index: i }))
+    const local = siblings.findIndex((entry) => entry.index === index)
+    const label = grouped && scope ? `${scope} · ${local + 1}` : `Row ${local + 1}`
+    const move = (dir: number) => {
+      const next = grouped && scope === null ? moveGroup(rows, index, dir, sections) : moveRow(rows, index, dir)
+      if (next !== rows) onChange(next)
+    }
+    return (
+      <Fragment key={index}>
+        <RowBlock
+          index={index} label={label} row={row} rows={rows} onChange={onChange} onMove={move}
+          upDisabled={local <= 0} downDisabled={local >= siblings.length - 1}
+        >
+          {rowCells(row, index, scope)}
+        </RowBlock>
+        {childScopes(row).map((child) => renderSection(child))}
+      </Fragment>
+    )
+  }
   function renderSection(scope: string): React.ReactNode {
     const info = sections?.[scope]
     if (!info) return null
@@ -246,15 +260,16 @@ function NewRow({ id, label, onAdd }: { id: string; label: string; onAdd?: () =>
     : <div ref={setNodeRef} className={className}>{label}</div>
 }
 
-function RowBlock({ index, row, count, rows, onChange, children }: {
-  index: number; row: LayoutRow; count: number; rows: LayoutRow[]; onChange: (r: LayoutRow[]) => void; children: React.ReactNode
+function RowBlock({ index, label, row, rows, onChange, onMove, upDisabled, downDisabled, children }: {
+  index: number; label: string; row: LayoutRow; rows: LayoutRow[]; onChange: (r: LayoutRow[]) => void
+  onMove: (dir: number) => void; upDisabled: boolean; downDisabled: boolean; children: React.ReactNode
 }) {
   const head = useCell(`r:${index}`, {})
   return (
-    <section aria-label={`Row ${index + 1}`} data-row={index} className="space-y-1.5 border-b py-2 last:border-b-0">
+    <section aria-label={label} data-row={index} className="space-y-1.5 border-b py-2 last:border-b-0">
       <div ref={head.setNodeRef} className={cn("flex flex-wrap items-center gap-2 rounded text-xs text-muted-foreground", head.isOver && overRing)}>
-        <b className="font-medium text-foreground">Row {index + 1}</b>
-        <div role="group" aria-label={`Columns in row ${index + 1}`} className="flex gap-0.5">
+        <b className="font-medium text-foreground">{label}</b>
+        <div role="group" aria-label={`Columns in ${label.toLowerCase()}`} className="flex gap-0.5">
           {Array.from({ length: MAX_COLUMNS }, (_, i) => i + 1).map((n) => (
             <button
               key={n} type="button" aria-pressed={n === row.columns} title={`${n} column${n > 1 ? "s" : ""}`}
@@ -265,8 +280,8 @@ function RowBlock({ index, row, count, rows, onChange, children }: {
         </div>
         columns
         <span className="flex-1" />
-        <button type="button" className="rounded border px-2 disabled:opacity-40" disabled={index === 0} aria-label={`Move row ${index + 1} up`} onClick={() => onChange(moveRow(rows, index, -1))}>↑</button>
-        <button type="button" className="rounded border px-2 disabled:opacity-40" disabled={index === count - 1} aria-label={`Move row ${index + 1} down`} onClick={() => onChange(moveRow(rows, index, 1))}>↓</button>
+        <button type="button" className="rounded border px-2 disabled:opacity-40" disabled={upDisabled} aria-label={`Move ${label.toLowerCase()} up`} onClick={() => onMove(-1)}>↑</button>
+        <button type="button" className="rounded border px-2 disabled:opacity-40" disabled={downDisabled} aria-label={`Move ${label.toLowerCase()} down`} onClick={() => onMove(1)}>↓</button>
         {row.fields.length === 0 && <button type="button" className="rounded border px-2" onClick={() => onChange(deleteRow(rows, index))}>Remove row</button>}
       </div>
       <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${row.columns}, minmax(0, 1fr))` }}>{children}</div>

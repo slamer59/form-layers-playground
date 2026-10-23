@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { JsonSchema } from "@/schema-form/types/json-schema"
-import { addRow, canonicalLayout, cleanLayout, defaultLayout, deleteRow, dropIndex, fitSpans, layoutFromUischema, moveField, moveRow, setRowCols, spanOf, splitOverflow, splitScopeRows, type LayoutRow } from "./layout"
+import { addRow, canonicalLayout, cleanLayout, defaultLayout, deleteRow, dropIndex, fitSpans, layoutFromUischema, moveField, moveGroup, moveRow, setRowCols, spanOf, splitOverflow, splitScopeRows, type LayoutRow } from "./layout"
 
 const keys = ["name", "email", "age", "has_allergies", "allergies", "comment"]
 const rows = (): LayoutRow[] => [
@@ -262,4 +262,56 @@ describe("canonicalLayout", () => {
       { columns: 1, fields: ["address.city"] },
       { columns: 2, fields: [] },
     ]))
+})
+
+describe("moveGroup", () => {
+  const sections = { address: {}, billing_address: {} }
+  const rows = (): LayoutRow[] => [
+    { columns: 1, fields: ["name"] },
+    { columns: 1, fields: ["address"] },
+    { columns: 2, fields: ["address.city"] },
+    { columns: 1, fields: ["address.street"] },
+    { columns: 1, fields: ["billing_address"] },
+    { columns: 1, fields: ["billing_address.zip"] },
+  ]
+  const swapped = (): LayoutRow[] => [
+    { columns: 1, fields: ["name"] },
+    { columns: 1, fields: ["billing_address"] },
+    { columns: 1, fields: ["billing_address.zip"] },
+    { columns: 1, fields: ["address"] },
+    { columns: 2, fields: ["address.city"] },
+    { columns: 1, fields: ["address.street"] },
+  ]
+
+  it("moves a row and its section past the next top-level group", () =>
+    expect(moveGroup(rows(), 1, 1, sections)).toEqual(swapped()))
+  it("moves a group up past the previous top-level group", () =>
+    expect(moveGroup(rows(), 4, -1, sections)).toEqual(swapped()))
+  it("is a no-op at the edges and for a nested row", () => {
+    const list = rows()
+    expect(moveGroup(list, 0, -1, sections)).toBe(list)
+    expect(moveGroup(list, 4, 1, sections)).toBe(list)
+    expect(moveGroup(list, 2, 1, sections)).toBe(list)
+  })
+  it("keeps moveRow for rows inside a section", () => {
+    const list = rows()
+    expect(moveRow(list, 2, 1).slice(1, 4)).toEqual([
+      { columns: 1, fields: ["address"] },
+      { columns: 1, fields: ["address.street"] },
+      { columns: 2, fields: ["address.city"] },
+    ])
+  })
+  it("keeps a section attached when its parent tile is dropped into another row", () => {
+    const dropped = moveField([
+      { columns: 1, fields: ["name"] },
+      { columns: 1, fields: ["email"] },
+      { columns: 1, fields: ["address"] },
+      { columns: 2, fields: ["address.city", "address.cedex"] },
+    ], "address", 0, null)
+    expect(canonicalLayout(dropped, { address: {} })).toEqual([
+      { columns: 2, fields: ["name", "address"] },
+      { columns: 2, fields: ["address.city", "address.cedex"] },
+      { columns: 1, fields: ["email"] },
+    ])
+  })
 })

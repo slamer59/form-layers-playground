@@ -104,7 +104,7 @@ describe("FormWorkbench nested layout", () => {
   it("PUTs one layout with dotted nested keys, leaving the top-level row alone", async () => {
     mocks.getOverlay.mockResolvedValue(saved)
     await open()
-    const row = screen.getByRole("region", { name: "Row 2" })
+    const row = screen.getByRole("region", { name: "address · 1" })
     await userEvent.click(within(row).getByRole("button", { name: "3" }))
     await waitFor(() => expect(mocks.saveOverlay).toHaveBeenCalledTimes(1))
     const body = mocks.saveOverlay.mock.calls[0][2] as { layout: LayoutRow[]; nested_layouts?: unknown }
@@ -124,11 +124,11 @@ describe("FormWorkbench nested layout", () => {
       status: 422, body: { detail: ["layout[1]: field 'address.city' is already in two rows (row 0)"] },
     }))
     await open()
-    await userEvent.click(within(screen.getByRole("region", { name: "Row 2" })).getByRole("button", { name: "3" }))
+    await userEvent.click(within(screen.getByRole("region", { name: "address · 1" })).getByRole("button", { name: "3" }))
     const alert = await screen.findByRole("alert")
     expect(alert.textContent).toContain("layout[1]: field 'address.city' is already in two rows")
     await waitFor(() =>
-      expect(within(screen.getByRole("region", { name: "Row 2" })).getByRole("button", { name: "1" }).getAttribute("aria-pressed")).toBe("true"))
+      expect(within(screen.getByRole("region", { name: "address · 1" })).getByRole("button", { name: "1" }).getAttribute("aria-pressed")).toBe("true"))
     expect(mocks.getOverlay).toHaveBeenCalledTimes(1)
   })
 
