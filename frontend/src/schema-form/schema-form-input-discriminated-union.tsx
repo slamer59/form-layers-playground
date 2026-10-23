@@ -24,6 +24,25 @@ import {
 } from "./utilities/discriminator";
 import { isRecord } from "./utilities/guards";
 
+/** A branch preview has no value, so an Optional field would pick its null branch and print
+ * "Property is type None". Flatten `anyOf [T, null]` for display in preview mode only. */
+function previewBranchSchema(schema: SchemaObject): SchemaObject {
+	const properties = schema.properties;
+	if (!properties) return schema;
+	return {
+		...schema,
+		properties: Object.fromEntries(
+			Object.entries(properties).map(([name, prop]) => {
+				if (!prop.anyOf) return [name, prop];
+				const rest = prop.anyOf.filter((p) => p.type !== "null");
+				if (rest.length !== 1) return [name, prop];
+				const { anyOf: _drop, ...base } = prop;
+				return [name, { ...base, ...rest[0] }];
+			}),
+		),
+	};
+}
+
 export type SchemaFormInputDiscriminatedUnionProps = {
 	value: unknown;
 	property: SchemaObject & {
@@ -79,7 +98,9 @@ export function SchemaFormInputDiscriminatedUnion({
 		return (
 			<div className="flex flex-col" data-testid="union-preview">
 				{branches.map((branch, index) => {
-					const schema = withoutDiscriminatorField(branch.schema, propertyName);
+					const schema = previewBranchSchema(
+						withoutDiscriminatorField(branch.schema, propertyName),
+					);
 					const branchValue =
 						selected?.tag === branch.tag && isRecord(value) ? value : {};
 					return (
