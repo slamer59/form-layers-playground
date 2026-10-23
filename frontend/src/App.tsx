@@ -1,5 +1,6 @@
 import { createRootRoute, createRoute, createRouter, Outlet, redirect, RouterProvider } from "@tanstack/react-router"
-import { PanelRight } from "lucide-react"
+import { PanelRight, PanelRightClose } from "lucide-react"
+import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar"
 import { DetailsPanelProvider, useDetailsPanel } from "@/layout/details-panel"
@@ -11,11 +12,13 @@ import { WidgetPage } from "@/pages/WidgetPage"
 function TopBar() {
   const { open, setOpen, available } = useDetailsPanel()
   return (
-    <header className="flex h-12 items-center border-b px-3">
+    // Same place open or closed: the right end of the content, next to the panel (mirror of the left menu toggle).
+    <header className={cn("flex h-12 items-center border-b px-3", available && open && "lg:pr-[calc(24rem+0.75rem)]")}>
       <SidebarTrigger />
-      {available && !open && (
-        <Button variant="ghost" size="sm" className="ml-auto" onClick={() => setOpen(true)} aria-label="Show details panel">
-          <PanelRight /> Details
+      {available && (
+        <Button variant="ghost" size="icon-sm" className="ml-auto" onClick={() => setOpen(!open)}
+          aria-label={open ? "Hide details panel" : "Show details panel"} aria-pressed={open}>
+          {open ? <PanelRightClose /> : <PanelRight />}
         </Button>
       )}
     </header>
