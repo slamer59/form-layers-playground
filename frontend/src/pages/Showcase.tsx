@@ -35,7 +35,7 @@ export function Showcase() {
           </div>
           <Button variant="outline" size="sm" onClick={() => { setValue({}); setEpoch((n) => n + 1) }}>Reset</Button>
         </header>
-        <div key={`${renderer}-${epoch}`} className="rounded-lg border p-4">
+        <div key={`${renderer}-${epoch}`} className="rounded-lg border bg-card p-4">
           {renderer === "tanstack" && <TanstackFormRenderer {...common} />}
           {renderer === "rjsf" && <RjsfRenderer {...common} rjsf={spec.rjsf} />}
           {renderer === "jsonforms" && <JsonFormsRenderer {...common} />}

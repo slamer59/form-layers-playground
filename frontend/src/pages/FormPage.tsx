@@ -100,7 +100,7 @@ export function FormPage() {
         </div>
       )}
 
-      <div className="rounded-lg border p-4">
+      <div className="rounded-lg border bg-card p-4">
         {renderer === "tanstack" && <TanstackFormRenderer {...common} />}
         {renderer === "rjsf" && <RjsfRenderer {...common} rjsf={spec.rjsf} />}
         {renderer === "jsonforms" && <JsonFormsRenderer {...common} />}
