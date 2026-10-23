@@ -1,9 +1,9 @@
 import { Link, useParams } from "@tanstack/react-router"
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { FieldOutline } from "@/editor/FieldOutline"
-import { effectiveOrder } from "@/editor/order"
+import { LayoutEditor } from "@/editor/LayoutEditor"
+import { cleanLayout, fitSpans, layoutFromUischema, type LayoutRow } from "@/editor/layout"
 import { FieldInspectorPanel, type Dependency } from "@/editor/FieldInspectorPanel"
 import { type FieldOverlay, type JsonProp } from "@/editor/overlay"
 import {
@@ -44,14 +44,24 @@ export function FormPage() {
     try { await saveOverlay(client, form, next); setSaveError([]); await reload() }
     catch (e) { const b = (e as { body?: { detail?: string[] } }).body; setSaveError(b?.detail ?? [(e as Error).message]) }
   }
-  // Optimistic outline order: shown immediately, dropped on success (reload brings the saved one) or failure (rollback).
-  const [pendingOrder, setPendingOrder] = useState<string[] | null>(null)
-  const reorder = async (next: string[]) => {
-    setPendingOrder(next)
-    try { await saveOverlay(client, form, { ...overlay, order: next }); setSaveError([]); await reload() }
+  // Optimistic layout: shown immediately, dropped on success (reload brings the saved one) or on refusal (rollback).
+  const [pendingRows, setPendingRows] = useState<LayoutRow[] | null>(null)
+  const relayout = async (rows: LayoutRow[]) => {
+    setPendingRows(rows)
+    try { await saveOverlay(client, form, { ...overlay, layout: rows, fields: fitSpans(rows, overlay.fields) }); setSaveError([]); await reload() }
     catch (e) { const b = (e as { body?: { detail?: string[] } }).body; setSaveError(b?.detail ?? [(e as Error).message]) }
-    finally { setPendingOrder(null) }
+    finally { setPendingRows(null) }
   }
+  const setSpan = (key: string, span: number) => {
+    const { span: _old, ...rest } = overlay.fields?.[key] ?? {}
+    const fields = { ...(overlay.fields ?? {}) }
+    const next: FieldOverlay = span > 1 ? { ...rest, span } : rest
+    if (Object.keys(next).length) fields[key] = next; else delete fields[key]
+    void persist({ ...overlay, fields })
+  }
+  // The inspector is non-modal and closes on outside presses; presses inside the layout editor (drag, width, rows) must keep it open.
+  const pressInEditor = useRef(false)
+  const markPress = () => { pressInEditor.current = true; setTimeout(() => { pressInEditor.current = false }, 0) }
   const fieldOverlay = (sel && overlay.fields?.[sel]) || {}
   const setField = (key: string, next: FieldOverlay) => {
     const fields = { ...(overlay.fields ?? {}) }
@@ -99,12 +109,12 @@ export function FormPage() {
       </div>
 
       {edit && (
-        <div className="space-y-2 rounded-lg border border-dashed p-3">
-          <p className="text-sm text-muted-foreground">Select a field to edit how <b>{client}</b> sees it, or drag to reorder:</p>
-          <FieldOutline
-            order={pendingOrder ?? effectiveOrder(Object.keys(props), overlay.order)}
+        <div className="space-y-2 rounded-lg border border-dashed p-3" onPointerDownCapture={markPress}>
+          <p className="text-sm text-muted-foreground">Select a field to edit how <b>{client}</b> sees it. Drag fields between cells and rows to change the layout.</p>
+          <LayoutEditor
+            rows={pendingRows ?? cleanLayout(overlay.layout ?? layoutFromUischema(spec.uischema), Object.keys(props))}
             fields={overlay.fields} rules={overlay.rules} required={spec.schema.required}
-            selected={sel} onSelect={setSel} onReorder={(n) => void reorder(n)}
+            selected={sel} onSelect={setSel} onChange={(r) => void relayout(r)} onSpan={setSpan}
           />
           {saveError.length > 0 && <p role="alert" className="text-sm text-destructive">Server refused: {saveError.join("; ")}</p>}
         </div>
@@ -124,7 +134,7 @@ export function FormPage() {
       {sel && code.properties[sel] && (
         <FieldInspectorPanel
           key={`${client}/${form}/${sel}`}
-          open onOpenChange={(o) => !o && setSel(null)}
+          open onOpenChange={(o) => !o && !pressInEditor.current && setSel(null)}
           fieldKey={sel} prop={code.properties[sel] as unknown as JsonProp} requiredInCode={codeRequired(sel)}
           overlay={fieldOverlay} layerName={client}
           onChange={(next) => setField(sel, next)} onReset={() => { setField(sel, {}); setDependency(null) }}

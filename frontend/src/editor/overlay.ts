@@ -18,6 +18,8 @@ export type FieldOverlay = {
   placeholder?: string
   widget?: string
   hidden?: boolean
+  /** width in cells of its layout row */
+  span?: number
   required?: boolean
   choices?: unknown[]
   min?: number

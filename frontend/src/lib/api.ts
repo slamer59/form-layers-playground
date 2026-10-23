@@ -13,7 +13,7 @@ export type Spec = {
 }
 export type FormError = { path: string[]; message: string }
 export type RuleSpec = { when: { field: string; op: "eq" | "in" | "filled"; value?: unknown }[]; show: string[]; require: string[] }
-export type FormOverlay = { fields?: Record<string, FieldOverlay>; order?: string[]; rules?: RuleSpec[] }
+export type FormOverlay = { fields?: Record<string, FieldOverlay>; order?: string[]; layout?: { columns: number; fields: string[] }[]; rules?: RuleSpec[] }
 
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`/api${path}`, { headers: { "Content-Type": "application/json" }, ...init })
