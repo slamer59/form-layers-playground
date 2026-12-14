@@ -1,0 +1,100 @@
+<svg viewBox="0 0 1000 520" width="1000" height="520" xmlns="http://www.w3.org/2000/svg" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif">
+  <style>
+    svg { --fg:#1f2328; --muted:#57606a; --border:#d0d7de; --accent:#0969da; background:#ffffff; }
+  </style>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#57606a"/>
+    </marker>
+    <marker id="arrow-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#0969da"/>
+    </marker>
+  </defs>
+
+  <text x="20" y="28" fill="#1f2328" font-size="15" font-weight="600">C4 · Level 2 — containers: two transports, one forms core</text>
+  <text x="20" y="45" fill="#57606a" font-size="11">REST /api :8000 and GraphQL /graphql :8001 over the same resolver, models and overlay store</text>
+
+  <g stroke="#1f2328" fill="none" stroke-width="1.4">
+    <circle cx="50" cy="95" r="9"/>
+    <path d="M34,120 C34,108 41,104 50,104 C59,104 66,108 66,120"/>
+    <circle cx="50" cy="225" r="9"/>
+    <path d="M34,250 C34,238 41,234 50,234 C59,234 66,238 66,250"/>
+  </g>
+  <text x="50" y="140" text-anchor="middle" fill="#1f2328" font-size="12" font-weight="600">Form admin</text>
+  <text x="50" y="154" text-anchor="middle" fill="#57606a" font-size="10">edits overlays</text>
+  <text x="50" y="270" text-anchor="middle" fill="#1f2328" font-size="12" font-weight="600">End user</text>
+  <text x="50" y="284" text-anchor="middle" fill="#57606a" font-size="10">fills / submits</text>
+
+  <text x="185" y="57" fill="#57606a" font-size="11" font-weight="600">Form Layers Playground [System]</text>
+  <rect x="175" y="62" width="560" height="420" rx="8" fill="none" stroke="#d0d7de" stroke-dasharray="6 4"/>
+
+  <g stroke="#d0d7de" fill="none">
+    <rect x="195" y="78" width="520" height="86" rx="6"/>
+    <rect x="195" y="192" width="250" height="86" rx="6"/>
+    <rect x="465" y="192" width="250" height="86" rx="6"/>
+    <rect x="195" y="305" width="520" height="52" rx="6" stroke-dasharray="4 3"/>
+    <rect x="195" y="385" width="250" height="60" rx="6"/>
+    <rect x="770" y="78" width="200" height="84" rx="6" stroke="#57606a"/>
+    <rect x="770" y="180" width="200" height="64" rx="6" stroke="#57606a"/>
+    <rect x="770" y="262" width="200" height="68" rx="6" stroke="#57606a"/>
+    <rect x="770" y="348" width="200" height="52" rx="6" stroke="#57606a"/>
+  </g>
+
+  <text x="205" y="97" fill="#1f2328" font-size="12.5" font-weight="600">Web SPA [Container]</text>
+  <text x="205" y="114" fill="#57606a" font-size="10.5">React 19 · Vite · TanStack Router</text>
+  <text x="205" y="131" fill="#57606a" font-size="10.5">transport switch (localStorage) · renderer switch · editor</text>
+  <text x="205" y="148" fill="#57606a" font-size="10.5" font-family="ui-monospace, Menlo, monospace">consumes {schema, uischema, rjsf, version}</text>
+
+  <text x="205" y="211" fill="#1f2328" font-size="12.5" font-weight="600">REST API [Container]</text>
+  <text x="205" y="228" fill="#57606a" font-size="10.5">FastAPI · :8000 /api</text>
+  <text x="205" y="245" fill="#57606a" font-size="10.5">thin adapter · same 8 operations</text>
+
+  <text x="475" y="211" fill="#1f2328" font-size="12.5" font-weight="600">GraphQL API [Container]</text>
+  <text x="475" y="228" fill="#57606a" font-size="10.5">Strawberry · :8001 /graphql</text>
+  <text x="475" y="245" fill="#57606a" font-size="10.5">thin adapter · same shapes, normalised</text>
+
+  <text x="205" y="324" fill="#1f2328" font-size="12" font-weight="600">Shared forms core [Library: in-process]</text>
+  <text x="205" y="341" fill="#57606a" font-size="10">forms.py + layers.py + store.py: Pydantic models, WIDGETS, merge/check/derive, validation</text>
+
+  <text x="205" y="404" fill="#1f2328" font-size="12.5" font-weight="600">Overlay store [Container: YAML]</text>
+  <text x="205" y="421" fill="#57606a" font-size="10.5" font-family="ui-monospace, Menlo, monospace">product + per-client overlays</text>
+  <text x="205" y="438" fill="#57606a" font-size="10.5">version + resolve cache · DB seam</text>
+
+  <text x="780" y="97" fill="#1f2328" font-size="12" font-weight="600">TanStack Form 1.33 [Library]</text>
+  <text x="780" y="114" fill="#57606a" font-size="10">@tanstack/react-form</text>
+  <text x="780" y="131" fill="#57606a" font-size="10">Prefect schema-form (vendored)</text>
+  <text x="780" y="148" fill="#57606a" font-size="10">ajv client validation</text>
+
+  <text x="780" y="199" fill="#1f2328" font-size="12" font-weight="600">JSON Forms 3.8 [Library]</text>
+  <text x="780" y="216" fill="#57606a" font-size="10">@jsonforms/core + react</text>
+  <text x="780" y="233" fill="#57606a" font-size="10">uischema used as-is</text>
+
+  <text x="780" y="281" fill="#1f2328" font-size="12" font-weight="600">RJSF 6.11 [Library]</text>
+  <text x="780" y="298" fill="#57606a" font-size="10">@rjsf/shadcn · validator-ajv8</text>
+  <text x="780" y="315" fill="#57606a" font-size="10">rjsf block / deriveRjsf</text>
+
+  <text x="780" y="367" fill="#1f2328" font-size="12" font-weight="600">Pydantic v2 [Library]</text>
+  <text x="780" y="384" fill="#57606a" font-size="10">create_model · model_json_schema</text>
+
+  <g stroke="#57606a" fill="none" marker-end="url(#arrow)">
+    <path d="M66,112 L195,112"/>
+    <path d="M66,242 L195,150"/>
+    <path d="M320,164 L320,192"/>
+    <path d="M590,164 L590,192"/>
+    <path d="M320,278 L320,305"/>
+    <path d="M590,278 L590,305"/>
+    <path d="M320,357 L320,385"/>
+    <path d="M705,120 H735 M735,120 V296 M735,120 H770 M735,212 H770 M735,296 H770"/>
+    <path d="M715,331 Q745,360 770,370"/>
+  </g>
+  <text x="125" y="104" text-anchor="middle" fill="#57606a" font-size="9.5">edits overlay</text>
+  <text x="108" y="230" fill="#57606a" font-size="9.5">fills form</text>
+  <text x="328" y="181" fill="#57606a" font-size="9">REST /api</text>
+  <text x="598" y="181" fill="#57606a" font-size="9">GraphQL /graphql</text>
+  <text x="328" y="300" fill="#57606a" font-size="9">same core</text>
+  <text x="598" y="300" fill="#57606a" font-size="9">same core</text>
+  <text x="328" y="376" fill="#57606a" font-size="9">YAML</text>
+  <text x="735" y="70" text-anchor="middle" fill="#0969da" font-size="9.5">same spec →</text>
+
+  <text x="20" y="505" fill="#57606a" font-size="10.5">Both transports import the same forms core and write the same overlay files; the browser picks one with the persisted sidebar switch.</text>
+</svg>

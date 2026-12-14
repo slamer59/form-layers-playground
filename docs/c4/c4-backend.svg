@@ -1,0 +1,126 @@
+<svg viewBox="0 0 1000 780" width="1000" height="780" xmlns="http://www.w3.org/2000/svg" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif">
+  <style>
+    svg { --fg:#1f2328; --muted:#57606a; --border:#d0d7de; --accent:#0969da; background:#ffffff; }
+  </style>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#57606a"/>
+    </marker>
+    <marker id="arrow-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#0969da"/>
+    </marker>
+  </defs>
+
+  <text x="20" y="28" fill="#1f2328" font-size="15" font-weight="600">C4 · Level 3 — components: backend forms core and its two adapters</text>
+  <text x="20" y="45" fill="#57606a" font-size="11">Each component: name, [Component: technology], responsibility. FastAPI and Strawberry share one resolver, one validator and one store.</text>
+
+  <rect x="60" y="68" width="260" height="64" rx="6" fill="none" stroke="#57606a"/>
+  <text x="72" y="87" fill="#1f2328" font-size="12" font-weight="600">Web SPA [Container: React 19]</text>
+  <text x="72" y="104" fill="#57606a" font-size="10">Browser UI; picks REST or GraphQL</text>
+  <text x="72" y="121" fill="#57606a" font-size="10">with the persisted transport switch</text>
+
+  <text x="48" y="156" fill="#57606a" font-size="11" font-weight="600">Form Layers backend [System] — two ASGI processes, one core</text>
+  <rect x="40" y="164" width="920" height="520" rx="8" fill="none" stroke="#d0d7de" stroke-dasharray="6 4"/>
+
+  <g stroke="#d0d7de" fill="none">
+    <rect x="60" y="190" width="250" height="120" rx="6"/>
+    <rect x="340" y="190" width="250" height="120" rx="6"/>
+    <rect x="60" y="340" width="230" height="135" rx="6"/>
+    <rect x="320" y="340" width="250" height="155" rx="6"/>
+    <rect x="600" y="340" width="170" height="110" rx="6"/>
+    <rect x="800" y="340" width="140" height="120" rx="6"/>
+    <rect x="320" y="530" width="250" height="105" rx="6"/>
+    <rect x="600" y="530" width="170" height="95" rx="6"/>
+    <path d="M60,538 a110,10 0 0 1 220,0 v84 a110,10 0 0 1 -220,0 z"/>
+    <path d="M60,538 a110,10 0 0 0 220,0"/>
+  </g>
+
+  <text x="72" y="209" fill="#1f2328" font-size="12" font-weight="600">adapter_fastapi.py</text>
+  <text x="72" y="226" fill="#57606a" font-size="9.5" font-style="italic">[Component: FastAPI router]</text>
+  <text x="72" y="243" fill="#57606a" font-size="10">REST API: specs, validation, overlays.</text>
+  <text x="72" y="260" fill="#57606a" font-size="10">Also serves the type and field catalogue.</text>
+  <text x="72" y="277" fill="#57606a" font-size="10">Python 3.14 · JSON over HTTPS.</text>
+
+  <text x="352" y="209" fill="#1f2328" font-size="12" font-weight="600">adapter_graphql.py</text>
+  <text x="352" y="226" fill="#57606a" font-size="9.5" font-style="italic">[Component: Strawberry schema]</text>
+  <text x="352" y="243" fill="#57606a" font-size="10">GraphQL transport: 6 queries + 2 mutations</text>
+  <text x="352" y="260" fill="#57606a" font-size="10">over types, fields, overlays and validation.</text>
+  <text x="352" y="277" fill="#57606a" font-size="10">Python 3.14 · GraphQL over HTTP.</text>
+
+  <text x="72" y="359" fill="#1f2328" font-size="12" font-weight="600">store.py</text>
+  <text x="72" y="376" fill="#57606a" font-size="9.5" font-style="italic">[Component: Python / YAML]</text>
+  <text x="72" y="393" fill="#57606a" font-size="10">Loads product + client overlays,</text>
+  <text x="72" y="410" fill="#57606a" font-size="10">versions and caches resolved forms</text>
+  <text x="72" y="427" fill="#57606a" font-size="10">per (form, client, version).</text>
+  <text x="72" y="444" fill="#57606a" font-size="10">Swappable for a database repository.</text>
+
+  <text x="332" y="359" fill="#1f2328" font-size="12" font-weight="600">layers.py</text>
+  <text x="332" y="376" fill="#57606a" font-size="9.5" font-style="italic">[Component: Pydantic v2]</text>
+  <text x="332" y="393" fill="#57606a" font-size="10">Merges overlays, checks tighten-only,</text>
+  <text x="332" y="410" fill="#57606a" font-size="10">derives the model, builds schema,</text>
+  <text x="332" y="427" fill="#57606a" font-size="10">uischema and validation errors.</text>
+  <text x="332" y="444" fill="#57606a" font-size="10">Owns the widget registry and rules.</text>
+  <text x="332" y="461" fill="#57606a" font-size="10">Pure Python; no framework imports.</text>
+
+  <text x="612" y="359" fill="#1f2328" font-size="12" font-weight="600">exporters.py</text>
+  <text x="612" y="376" fill="#57606a" font-size="9.5" font-style="italic">[Component: Python]</text>
+  <text x="612" y="393" fill="#57606a" font-size="10">Converts a resolved form into</text>
+  <text x="612" y="410" fill="#57606a" font-size="10">an RJSF {schema, uiSchema}.</text>
+  <text x="612" y="427" fill="#57606a" font-size="10">Maps widgets to RJSF names.</text>
+
+  <text x="812" y="359" fill="#1f2328" font-size="12" font-weight="600">catalog.py</text>
+  <text x="812" y="376" fill="#57606a" font-size="9.5" font-style="italic">[Component: Python]</text>
+  <text x="812" y="393" fill="#57606a" font-size="10">Publishes types,</text>
+  <text x="812" y="410" fill="#57606a" font-size="10">widgets and field</text>
+  <text x="812" y="427" fill="#57606a" font-size="10">capabilities.</text>
+
+  <text x="72" y="560" fill="#1f2328" font-size="12" font-weight="600">Overlay store</text>
+  <text x="72" y="577" fill="#57606a" font-size="9.5" font-style="italic">[Container: YAML files]</text>
+  <text x="72" y="594" fill="#57606a" font-size="10">product.yaml + &lt;client&gt;.yaml</text>
+  <text x="72" y="611" fill="#57606a" font-size="10">one file per client</text>
+  <text x="72" y="628" fill="#57606a" font-size="10">shared by both processes</text>
+
+  <text x="332" y="549" fill="#1f2328" font-size="12" font-weight="600">forms.py</text>
+  <text x="332" y="566" fill="#57606a" font-size="9.5" font-style="italic">[Component: Pydantic v2]</text>
+  <text x="332" y="583" fill="#57606a" font-size="10">Code-owned models and registry;</text>
+  <text x="332" y="600" fill="#57606a" font-size="10">overlays may only tighten them.</text>
+  <text x="332" y="617" fill="#57606a" font-size="10">UI hints and model validators.</text>
+
+  <text x="612" y="549" fill="#1f2328" font-size="12" font-weight="600">Pydantic v2</text>
+  <text x="612" y="566" fill="#57606a" font-size="9.5" font-style="italic">[Library: validation + schema]</text>
+  <text x="612" y="583" fill="#57606a" font-size="10">Derived model creation,</text>
+  <text x="612" y="600" fill="#57606a" font-size="10">JSON Schema generation,</text>
+  <text x="612" y="617" fill="#57606a" font-size="10">payload validation.</text>
+
+  <g stroke="#57606a" fill="none">
+    <path d="M185,132 L185,190" marker-end="url(#arrow)"/>
+    <path d="M320,115 H465 V190" marker-end="url(#arrow)"/>
+    <path d="M185,310 L185,340" marker-end="url(#arrow)"/>
+    <path d="M340,300 H305 V390 H290" marker-end="url(#arrow)"/>
+    <path d="M250,310 V322 H635 V340" marker-end="url(#arrow)"/>
+    <path d="M590,300 H635 V340" marker-end="url(#arrow)"/>
+    <path d="M250,310 V334 H870 V340" marker-end="url(#arrow)"/>
+    <path d="M590,290 H785 V340" marker-end="url(#arrow)"/>
+    <path d="M170,475 L170,530" marker-end="url(#arrow)"/>
+    <path d="M290,410 L320,410" marker-end="url(#arrow)"/>
+    <path d="M290,455 H305 V530 H320" marker-end="url(#arrow)"/>
+    <path d="M430,530 L430,495" marker-end="url(#arrow)"/>
+    <path d="M600,430 L570,430" marker-end="url(#arrow)"/>
+    <path d="M800,460 V505 H570 V495" marker-end="url(#arrow)"/>
+  </g>
+
+  <text x="193" y="178" fill="#57606a" font-size="9">JSON/HTTPS</text>
+  <text x="330" y="109" fill="#57606a" font-size="9">GraphQL/HTTP</text>
+  <text x="193" y="330" fill="#57606a" font-size="9">resolve / save</text>
+  <text x="480" y="316" fill="#57606a" font-size="9">RJSF spec</text>
+  <text x="642" y="326" fill="#57606a" font-size="9">RJSF spec</text>
+  <text x="740" y="328" fill="#57606a" font-size="9">capabilities</text>
+  <text x="700" y="284" fill="#57606a" font-size="9">capabilities</text>
+  <text x="178" y="506" fill="#57606a" font-size="9">read / write</text>
+  <text x="310" y="512" fill="#57606a" font-size="9">uses model registry</text>
+  <text x="438" y="515" fill="#57606a" font-size="9">validation errors</text>
+  <text x="700" y="500" fill="#57606a" font-size="9">widgets</text>
+
+  <text x="20" y="720" fill="#57606a" font-size="10.5">The REST entry point includes the catalogue routes; the GraphQL entry point wraps the schema in an ASGI app. Both adapters call the same resolver,</text>
+  <text x="20" y="736" fill="#57606a" font-size="10.5">RJSF exporter and validator; overlays can only tighten the code models, and the derived model validates every payload.</text>
+</svg>

@@ -1,0 +1,406 @@
+<title>Form Layers Editor</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: toolbar on top; form preview left, inspector panel right (stacks under 860px). */
+:root {
+  --bg: #f4f6f7;
+  --surface: #ffffff;
+  --surface-2: #eceff1;
+  --line: #d5dade;
+  --fg: #1b2327;
+  --muted: #5d6a71;
+  --accent: #14706b;
+  --accent-soft: #dcefed;
+  --warn: #a4590b;
+  --warn-soft: #fbeedb;
+  --bad: #b3261e;
+  --bad-soft: #fbe3e1;
+  --font-ui: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #12181b; --surface: #1a2226; --surface-2: #232d32; --line: #33414a;
+    --fg: #e6ecef; --muted: #93a2aa; --accent: #4fc3bb; --accent-soft: #17383a;
+    --warn: #e9a95b; --warn-soft: #3a2b16; --bad: #ff8a80; --bad-soft: #3d1d1b;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #12181b; --surface: #1a2226; --surface-2: #232d32; --line: #33414a;
+  --fg: #e6ecef; --muted: #93a2aa; --accent: #4fc3bb; --accent-soft: #17383a;
+  --warn: #e9a95b; --warn-soft: #3a2b16; --bad: #ff8a80; --bad-soft: #3d1d1b;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--fg); font-family: var(--font-ui); font-size: 14px; line-height: 1.45;
+  padding-block: 20px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.wrap { max-width: 1180px; margin: 0 auto; display: grid; gap: 16px; }
+h1 { font-size: 20px; margin: 0; font-weight: 600; letter-spacing: -0.01em; text-wrap: balance; }
+h2 { font-size: 11px; margin: 0 0 8px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+p { margin: 0; }
+.muted { color: var(--muted); }
+.mono { font-family: var(--font-mono); font-size: 12.5px; }
+button, select, input, textarea { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; justify-content: space-between; }
+.bar .title p { font-size: 13px; margin-top: 2px; }
+.tools { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.seg { display: inline-flex; background: var(--surface-2); border-radius: 6px; padding: 2px; gap: 2px; }
+.seg button { border: 0; background: transparent; padding: 5px 12px; border-radius: 4px; cursor: pointer; color: var(--muted); }
+.seg button[aria-pressed="true"] { background: var(--surface); color: var(--fg); box-shadow: 0 0 0 1px var(--line); font-weight: 500; }
+.btn { border: 1px solid var(--line); background: var(--surface); border-radius: 6px; padding: 6px 12px; cursor: pointer; }
+.btn.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+:root[data-theme="dark"] .btn.on { color: #06201e; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .btn.on { color: #06201e; } }
+
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); }
+.tabs button { border: 0; background: none; padding: 8px 12px; cursor: pointer; color: var(--muted); border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.tabs button[aria-selected="true"] { color: var(--fg); border-bottom-color: var(--accent); font-weight: 500; }
+
+.main { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; align-items: start; }
+@media (max-width: 860px) { .main { grid-template-columns: minmax(0, 1fr); } }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 16px; min-width: 0; }
+.panel { position: sticky; top: 12px; display: grid; gap: 14px; }
+@media (max-width: 860px) { .panel { position: static; } }
+
+/* preview fields */
+.form { display: grid; gap: 10px; }
+.field { position: relative; border: 1px solid transparent; border-radius: 6px; padding: 8px 10px; display: grid; gap: 4px; min-width: 0; }
+.field label.lbl { font-weight: 500; }
+.field .help { font-size: 12.5px; color: var(--muted); }
+.editing .field { border-color: var(--line); border-style: dashed; cursor: pointer; }
+.editing .field:hover { border-color: var(--accent); }
+.field.sel { border-style: solid; border-color: var(--accent); background: var(--accent-soft); }
+.field.is-hidden { opacity: 0.55; }
+.field .tags { position: absolute; top: 6px; right: 8px; display: none; gap: 4px; }
+.editing .field .tags { display: flex; }
+.tag { font-size: 11px; padding: 1px 7px; border-radius: 99px; background: var(--surface-2); color: var(--muted); font-family: var(--font-mono); }
+.tag.dep { background: var(--warn-soft); color: var(--warn); }
+.tag.edit { background: var(--accent); color: #fff; display: none; }
+.editing .field:hover .tag.edit, .field.sel .tag.edit { display: inline-block; }
+:root[data-theme="dark"] .tag.edit { color: #06201e; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .tag.edit { color: #06201e; } }
+.req { color: var(--bad); }
+.ctl { width: 100%; padding: 7px 9px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); min-width: 0; }
+textarea.ctl { min-height: 64px; resize: vertical; }
+.opts { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.opts label { display: inline-flex; gap: 6px; align-items: center; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { border: 1px solid var(--line); border-radius: 99px; padding: 3px 11px; background: var(--bg); cursor: pointer; }
+.chip[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 500; }
+.range { display: grid; gap: 2px; }
+.range input { width: 100%; accent-color: var(--accent); }
+.range .ends { display: flex; justify-content: space-between; color: var(--muted); font-size: 12px; font-family: var(--font-mono); }
+
+/* inspector */
+.row { display: grid; gap: 4px; margin-bottom: 12px; }
+.row > label, .row > .l { font-size: 12.5px; font-weight: 500; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.inline { display: flex; gap: 8px; align-items: center; }
+.guard { background: var(--bad-soft); color: var(--bad); border-radius: 6px; padding: 8px 10px; font-size: 12.5px; margin-bottom: 12px; }
+.guard b { display: block; margin-bottom: 2px; }
+.note { background: var(--surface-2); border-radius: 6px; padding: 8px 10px; font-size: 12.5px; color: var(--muted); }
+.lock { font-size: 11.5px; color: var(--muted); font-family: var(--font-mono); }
+.kv { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; font-size: 12.5px; }
+.kv dt { color: var(--muted); } .kv dd { margin: 0; font-family: var(--font-mono); min-width: 0; overflow-wrap: anywhere; }
+pre.yaml { margin: 0; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 10px; font-family: var(--font-mono); font-size: 12px; overflow-x: auto; white-space: pre; max-height: 260px; }
+
+/* types table */
+.tablewrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; min-width: 640px; }
+th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+td .w { display: inline-block; padding: 1px 8px; border-radius: 4px; background: var(--surface-2); font-family: var(--font-mono); font-size: 12px; margin: 0 4px 4px 0; }
+td .w.def { background: var(--accent-soft); color: var(--accent); font-weight: 500; }
+.status-ok { color: var(--accent); } .status-no { color: var(--warn); }
+</style>
+
+<div class="wrap">
+  <div class="bar">
+    <div class="title">
+      <h1>Form Layers Editor</h1>
+      <p class="muted">Pick a field, change how it is shown, and the change is saved as an overlay for that layer.</p>
+    </div>
+    <div class="tools">
+      <div class="seg" id="layers" role="group" aria-label="Layer being edited"></div>
+      <button class="btn" id="editToggle" aria-pressed="true">Edit mode</button>
+    </div>
+  </div>
+
+  <div class="tabs" role="tablist">
+    <button role="tab" aria-selected="true" data-tab="editor">Editor</button>
+    <button role="tab" aria-selected="false" data-tab="types">Types and widgets</button>
+  </div>
+
+  <section id="editorView" class="main">
+    <div class="card">
+      <h2 id="formTitle">Registration form</h2>
+      <p class="muted" id="formHint" style="margin-bottom:12px"></p>
+      <div class="form" id="form"></div>
+    </div>
+    <aside class="panel">
+      <div class="card" id="inspector"></div>
+      <div class="card">
+        <h2 id="yamlTitle">Saved overlay</h2>
+        <pre class="yaml" id="yaml"></pre>
+      </div>
+    </aside>
+  </section>
+
+  <section id="typesView" class="card" hidden>
+    <h2>Default widget per type, and the alternatives an overlay may pick</h2>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>Pydantic type</th><th>Default</th><th>Alternatives</th><th>Limits an overlay can tighten</th></tr></thead>
+        <tbody id="typeRows"></tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+<script>
+/* ---------- Layer 0: what the Pydantic model says (code, not editable here) ---------- */
+const ALLERGENS = ["gluten", "peanuts", "lactose", "shellfish", "eggs", "soy"];
+const FIELDS = [
+  { key: "name", kind: "string", label: "Name", pyType: "str", required: true, minLength: 1 },
+  { key: "email", kind: "string", label: "Email", pyType: "str | None", required: false, placeholder: "you@company.com" },
+  { key: "age", kind: "integer", label: "Age", pyType: "int", required: true, min: 0, max: 120 },
+  { key: "has_allergies", kind: "boolean", label: "I have allergies", pyType: "bool", required: false },
+  { key: "allergies", kind: "enum[]", label: "Which ones?", pyType: "list[Literal[...]]", required: false, choices: ALLERGENS },
+  { key: "comment", kind: "string", label: "Comment", pyType: "str | None", required: false, widget: "textarea" },
+];
+/* ---------- Layer 1: widget registry ---------- */
+const WIDGETS = {
+  input: ["string", "integer", "number"], textarea: ["string"], password: ["string"],
+  slider: ["integer", "number"], checkbox: ["boolean"], switch: ["boolean"],
+  radio: ["enum"], select: ["enum"], combobox: ["enum"],
+  checkboxes: ["enum[]"], multiselect: ["enum[]"], date: ["date"],
+};
+const DEFAULT_WIDGET = { string: "input", integer: "input", number: "input", boolean: "checkbox", "enum[]": "checkboxes", date: "date", enum: "radio" };
+const defaultWidget = f => f.widget || DEFAULT_WIDGET[f.kind];
+const allowedWidgets = f => Object.keys(WIDGETS).filter(w => WIDGETS[w].includes(f.kind));
+
+/* ---------- Layers 2+: overlays (same shape for product, acme, globex) ---------- */
+const LAYERS = ["product", "acme", "globex"];
+const LAYER_NAME = { product: "Product defaults", acme: "acme", globex: "globex" };
+const store = {
+  product: { fields: {}, rules: { allergies: { when: "has_allergies", eq: true, require: true } } },
+  acme: { fields: { email: { required: true, label: "Work email" }, age: { min: 18, widget: "slider" }, allergies: { choices: ["gluten", "peanuts"], widget: "multiselect" }, comment: { hidden: true } }, rules: {} },
+  globex: { fields: {}, rules: {} },
+};
+try { const s = JSON.parse(localStorage.getItem("form-layers-editor") || "null"); if (s && s.product && s.acme && s.globex) Object.assign(store, s); } catch (e) {}
+const persist = () => { try { localStorage.setItem("form-layers-editor", JSON.stringify(store)); } catch (e) {} };
+
+const state = { layer: "acme", sel: "email", edit: true, tab: "editor", err: [], live: { has_allergies: false, ages: 30, picked: ["gluten"] } };
+
+/* merged view: product first, then the client layer wins attribute by attribute */
+function effective(key) {
+  const out = {}, rule = {};
+  const layers = state.layer === "product" ? ["product"] : ["product", state.layer];
+  for (const l of layers) { Object.assign(out, store[l].fields[key] || {}); if (store[l].rules[key]) Object.assign(rule, store[l].rules[key]); }
+  return { o: out, rule: Object.keys(rule).length ? rule : null };
+}
+
+/* tighten-only guard, mirrors check_overlay() */
+function guard(f, o) {
+  const e = [];
+  if (o.widget && !WIDGETS[o.widget].includes(f.kind)) e.push(`widget '${o.widget}' can't render ${f.kind} fields`);
+  if (o.required === false && f.required) e.push("required in code, can't be made optional");
+  if (o.hidden && (f.required || o.required)) e.push("a required field can't be hidden");
+  if (o.min != null && f.min != null && o.min < f.min) e.push(`min ${o.min} is looser than code (${f.min})`);
+  if (o.max != null && f.max != null && o.max > f.max) e.push(`max ${o.max} is looser than code (${f.max})`);
+  if (o.choices && f.choices) { const x = o.choices.filter(c => !f.choices.includes(c)); if (x.length) e.push(`choices ${x.join(", ")} not allowed by code`); }
+  if (o.choices && o.choices.length === 0) e.push("choices can't be empty");
+  return e;
+}
+function setProp(key, prop, val) {
+  const cur = { ...(store[state.layer].fields[key] || {}) };
+  if (val === "" || val === null || val === undefined) delete cur[prop]; else cur[prop] = val;
+  const f = FIELDS.find(x => x.key === key);
+  const eff = { ...effective(key).o, ...cur };
+  const errs = guard(f, eff);
+  if (errs.length) { state.err = errs; render(); return; }
+  state.err = [];
+  if (Object.keys(cur).length) store[state.layer].fields[key] = cur; else delete store[state.layer].fields[key];
+  persist(); render();
+}
+function setRule(key, rule) {
+  if (rule) store[state.layer].rules[key] = rule; else delete store[state.layer].rules[key];
+  state.err = []; persist(); render();
+}
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+/* ---------- preview rendering ---------- */
+function widgetHTML(f, o, id) {
+  const w = o.widget || defaultWidget(f), ph = o.placeholder || f.placeholder || "";
+  const lo = o.min ?? f.min, hi = o.max ?? f.max;
+  const choices = o.choices || f.choices || [];
+  switch (w) {
+    case "textarea": return `<textarea class="ctl" id="${id}" placeholder="${esc(ph)}"></textarea>`;
+    case "password": return `<input class="ctl" id="${id}" type="password" placeholder="${esc(ph)}">`;
+    case "slider": return `<div class="range"><input type="range" id="${id}" min="${lo ?? 0}" max="${hi ?? 100}" value="${Math.min(Math.max(state.live.ages, lo ?? 0), hi ?? 100)}" data-live="age"><div class="ends"><span>${lo ?? 0}</span><span id="ageVal">${state.live.ages}</span><span>${hi ?? 100}</span></div></div>`;
+    case "checkbox": return `<label class="inline"><input type="checkbox" id="${id}" ${state.live.has_allergies && f.key === "has_allergies" ? "checked" : ""} data-live="has_allergies"> ${esc(o.help ? "" : "Yes")}</label>`;
+    case "switch": return `<label class="inline"><input type="checkbox" role="switch" id="${id}" ${state.live.has_allergies ? "checked" : ""} data-live="has_allergies"> Yes</label>`;
+    case "checkboxes": return `<div class="opts">${choices.map(c => `<label><input type="checkbox" ${state.live.picked.includes(c) ? "checked" : ""} data-pick="${c}"> ${c}</label>`).join("")}</div>`;
+    case "multiselect": return `<div class="chips">${choices.map(c => `<button type="button" class="chip" aria-pressed="${state.live.picked.includes(c)}" data-pick="${c}">${c}</button>`).join("")}</div>`;
+    case "radio": return `<div class="opts">${choices.map((c, i) => `<label><input type="radio" name="${id}" ${i ? "" : "checked"}> ${c}</label>`).join("")}</div>`;
+    case "select": case "combobox": return `<select class="ctl" id="${id}">${choices.map(c => `<option>${c}</option>`).join("")}</select>`;
+    case "date": return `<input class="ctl" id="${id}" type="date">`;
+    default: return `<input class="ctl" id="${id}" type="${f.kind === "integer" ? "number" : "text"}" ${lo != null ? `min="${lo}"` : ""} ${hi != null ? `max="${hi}"` : ""} placeholder="${esc(ph)}">`;
+  }
+}
+function renderForm() {
+  const order = state.layer === "acme" ? ["name", "email", "age", "has_allergies", "allergies", "comment"] : FIELDS.map(f => f.key);
+  const html = [];
+  for (const key of order) {
+    const f = FIELDS.find(x => x.key === key), { o, rule } = effective(key);
+    const hidden = !!o.hidden;
+    if (!state.edit && hidden) continue;
+    if (!state.edit && rule && !state.live.has_allergies) continue;   // show rule, evaluated live in preview
+    const req = f.required || o.required;
+    const label = o.label || f.label, id = "f_" + key;
+    const tags = [];
+    if (hidden) tags.push(`<span class="tag">hidden</span>`);
+    if (rule) tags.push(`<span class="tag dep">only if ${rule.when} = ${rule.eq}${rule.require ? ", required" : ""}</span>`);
+    tags.push(`<span class="tag edit">Edit</span>`);
+    const hasW = f.kind === "boolean" && !(o.widget === "switch" || o.widget === "checkbox" || !o.widget);
+    html.push(`<div class="field ${state.edit && key === state.sel ? "sel" : ""} ${hidden ? "is-hidden" : ""}" data-key="${key}" ${state.edit ? 'role="button" tabindex="0"' : ""}>
+      <div class="tags">${tags.join("")}</div>
+      <label class="lbl" for="${id}">${esc(label)}${req ? ' <span class="req" title="required">*</span>' : ""}</label>
+      ${widgetHTML(f, o, id)}
+      ${o.help ? `<div class="help">${esc(o.help)}</div>` : ""}
+    </div>`);
+  }
+  const el = document.getElementById("form");
+  el.className = "form" + (state.edit ? " editing" : "");
+  el.innerHTML = html.join("");
+  document.getElementById("formHint").textContent = state.edit
+    ? "Edit mode: select a field to change it. Turn edit mode off to try the form as a user would."
+    : "Preview: tick \"I have allergies\" to see the dependent field appear.";
+}
+
+/* ---------- inspector ---------- */
+function renderInspector() {
+  const el = document.getElementById("inspector");
+  const f = FIELDS.find(x => x.key === state.sel);
+  if (!state.edit || !f) { el.innerHTML = `<h2>Inspector</h2><p class="muted">${state.edit ? "Select a field in the form." : "Edit mode is off. Switch it on to change fields."}</p>`; return; }
+  const { o, rule } = effective(f.key);
+  const own = store[state.layer].fields[f.key] || {};
+  const inherited = prop => state.layer !== "product" && prop in (store.product.fields[f.key] || {}) && !(prop in own);
+  const w = o.widget || defaultWidget(f);
+  const numeric = f.kind === "integer" || f.kind === "number";
+  const stringy = f.kind === "string";
+  const controllers = FIELDS.filter(x => x.kind === "boolean" && x.key !== f.key);
+  const ownRule = store[state.layer].rules[f.key];
+  el.innerHTML = `
+    <h2>${esc(f.key)} <span class="lock">· ${esc(f.pyType)}</span></h2>
+    <p class="muted" style="margin-bottom:12px">Editing layer: <b>${LAYER_NAME[state.layer]}</b>${state.layer !== "product" ? ". Unchanged values come from Product defaults." : "."}</p>
+    ${state.err.length ? `<div class="guard"><b>Not saved. The code does not allow this:</b>${state.err.map(esc).join("<br>")}</div>` : ""}
+    <div class="row"><label for="i_label">Label</label><input class="ctl" id="i_label" value="${esc(own.label ?? "")}" placeholder="${esc(f.label)}"></div>
+    <div class="row"><label for="i_help">Help text</label><input class="ctl" id="i_help" value="${esc(own.help ?? "")}" placeholder="Shown under the field"></div>
+    ${stringy ? `<div class="row"><label for="i_ph">Placeholder</label><input class="ctl" id="i_ph" value="${esc(own.placeholder ?? "")}" placeholder="${esc(f.placeholder || "")}"></div>` : ""}
+    <div class="row"><label for="i_widget">Shown as</label>
+      <select class="ctl" id="i_widget">${allowedWidgets(f).map(x => `<option value="${x}" ${x === w ? "selected" : ""}>${x}${x === defaultWidget(f) && !f.widget ? " (default)" : ""}</option>`).join("")}</select>
+      <span class="lock">${allowedWidgets(f).length} widgets can render ${f.kind}</span></div>
+    ${numeric ? `<div class="two"><div class="row"><label for="i_min">Minimum</label><input class="ctl" id="i_min" type="number" value="${own.min ?? ""}" placeholder="${f.min ?? ""}"><span class="lock">code: ${f.min}</span></div>
+      <div class="row"><label for="i_max">Maximum</label><input class="ctl" id="i_max" type="number" value="${own.max ?? ""}" placeholder="${f.max ?? ""}"><span class="lock">code: ${f.max}</span></div></div>` : ""}
+    ${f.choices ? `<div class="row"><span class="l">Choices offered</span><div class="opts">${f.choices.map(c => `<label><input type="checkbox" data-choice="${c}" ${(o.choices || f.choices).includes(c) ? "checked" : ""}> ${c}</label>`).join("")}</div><span class="lock">can only be a subset of the code's ${f.choices.length}</span></div>` : ""}
+    <div class="row"><label class="inline"><input type="checkbox" id="i_req" ${(f.required || o.required) ? "checked" : ""} ${f.required ? "disabled" : ""}> Required ${f.required ? '<span class="lock">· required in code</span>' : ""}</label></div>
+    <div class="row"><label class="inline"><input type="checkbox" id="i_hidden" ${o.hidden ? "checked" : ""}> Hidden ${(f.required || o.required) ? '<span class="lock">· not allowed while required</span>' : ""}</label></div>
+    ${f.kind !== "boolean" ? `<div class="row"><span class="l">Depends on another field</span>
+      <div class="inline"><select class="ctl" id="i_when"><option value="">Always shown</option>${controllers.map(c => `<option value="${c.key}" ${(ownRule || rule || {}).when === c.key ? "selected" : ""}>Only when "${esc(c.label)}" is</option>`).join("")}</select>
+      <select class="ctl" id="i_eq" style="width:90px" ${(ownRule || rule) ? "" : "disabled"}><option value="true" ${(ownRule || rule || {}).eq !== false ? "selected" : ""}>ticked</option><option value="false" ${(ownRule || rule || {}).eq === false ? "selected" : ""}>not ticked</option></select></div>
+      <label class="inline"><input type="checkbox" id="i_rreq" ${(ownRule || rule || {}).require ? "checked" : ""} ${(ownRule || rule) ? "" : "disabled"}> Required when shown</label>
+      ${rule && !ownRule && state.layer !== "product" ? '<span class="lock">inherited from Product defaults</span>' : ""}</div>` : ""}
+    <div class="row" style="margin:0"><button class="btn" id="i_reset" ${Object.keys(own).length || ownRule ? "" : "disabled"}>Reset this field in ${LAYER_NAME[state.layer]}</button></div>`;
+  const on = (id, ev, fn) => { const n = el.querySelector("#" + id); if (n) n.addEventListener(ev, fn); };
+  on("i_label", "change", e => setProp(f.key, "label", e.target.value.trim()));
+  on("i_help", "change", e => setProp(f.key, "help", e.target.value.trim()));
+  on("i_ph", "change", e => setProp(f.key, "placeholder", e.target.value.trim()));
+  on("i_widget", "change", e => setProp(f.key, "widget", e.target.value === defaultWidget(f) ? "" : e.target.value));
+  on("i_min", "change", e => setProp(f.key, "min", e.target.value === "" ? "" : Number(e.target.value)));
+  on("i_max", "change", e => setProp(f.key, "max", e.target.value === "" ? "" : Number(e.target.value)));
+  on("i_req", "change", e => setProp(f.key, "required", e.target.checked ? true : ""));
+  on("i_hidden", "change", e => setProp(f.key, "hidden", e.target.checked ? true : ""));
+  on("i_reset", "click", () => { delete store[state.layer].fields[f.key]; delete store[state.layer].rules[f.key]; state.err = []; persist(); render(); });
+  el.querySelectorAll("[data-choice]").forEach(c => c.addEventListener("change", () => {
+    const picked = [...el.querySelectorAll("[data-choice]")].filter(x => x.checked).map(x => x.dataset.choice);
+    setProp(f.key, "choices", picked.length === f.choices.length ? "" : picked);
+  }));
+  const syncRule = () => {
+    const when = el.querySelector("#i_when").value;
+    setRule(f.key, when ? { when, eq: el.querySelector("#i_eq").value === "true", require: el.querySelector("#i_rreq").checked } : null);
+  };
+  ["i_when", "i_eq", "i_rreq"].forEach(id => on(id, "change", syncRule));
+}
+
+/* ---------- saved overlay as YAML (what lands in git or the database) ---------- */
+function yamlOf(layer) {
+  const v = x => typeof x === "string" ? (/^[\w .-]+$/.test(x) ? x : JSON.stringify(x)) : Array.isArray(x) ? "[" + x.join(", ") + "]" : String(x);
+  const lines = [], fs = store[layer].fields, rs = store[layer].rules;
+  if (Object.keys(fs).length) { lines.push("fields:"); for (const [k, o] of Object.entries(fs)) lines.push(`  ${k}: {` + Object.entries(o).map(([a, b]) => `${a}: ${v(b)}`).join(", ") + "}"); }
+  const rl = Object.entries(rs);
+  if (rl.length) { lines.push("rules:"); for (const [k, r] of rl) { lines.push(`  - when: [{field: ${r.when}, op: eq, value: ${r.eq}}]`, `    show: [${k}]`); if (r.require) lines.push(`    require: [${k}]`); } }
+  return lines.length ? lines.join("\n") : "# no changes: this layer uses the defaults below it";
+}
+
+/* ---------- types tab ---------- */
+const TYPE_ROWS = [
+  ["str", "string", "input", ["textarea", "password"], "min length, max length", true],
+  ["int / float", "integer", "input", ["slider"], "minimum, maximum", true],
+  ["bool", "boolean", "checkbox", ["switch"], "required", true],
+  ["Literal[...] (4 or fewer)", "enum", "radio", ["select", "combobox"], "choices subset", true],
+  ["Literal[...] (more than 4)", "enum", "select", ["radio", "combobox"], "choices subset", true],
+  ["list[Literal[...]]", "enum[]", "checkboxes", ["multiselect"], "choices subset, at least one", true],
+  ["date", "date", "date", [], "range (planned)", true],
+  ["Optional[X]", "anyOf null", "same as X", [], "required removes the empty option", true],
+  ["nested model", "$ref object", "field group", [], "passes through; no per-nested-field overlay yet", false],
+  ["list[Model]", "array of object", "repeatable rows", [], "passes through; add/remove/reorder UI only", false],
+  ["discriminated union", "oneOf", "branch selector", [], "passes through; renderer work in progress", false],
+  ["dict[str, X]", "additionalProperties", "key/value rows", [], "passes through; renderer work in progress", false],
+  ["Enum class", "$ref enum", "radio or select", [], "widget overlay rejected today (typed as string)", false],
+];
+document.getElementById("typeRows").innerHTML = TYPE_ROWS.map(r => `<tr>
+  <td class="mono">${esc(r[0])}<div class="muted" style="font-family:var(--font-ui);font-size:12px">${esc(r[1])}</div></td>
+  <td><span class="w def">${esc(r[2])}</span></td>
+  <td>${r[3].length ? r[3].map(w => `<span class="w">${w}</span>`).join("") : '<span class="muted">none</span>'}</td>
+  <td><span class="${r[5] ? "status-ok" : "status-no"}">${r[5] ? "Editable" : "Limited"}</span> · ${esc(r[4])}</td></tr>`).join("");
+
+/* ---------- wiring ---------- */
+function render() {
+  document.getElementById("layers").innerHTML = LAYERS.map(l => `<button aria-pressed="${l === state.layer}" data-layer="${l}">${LAYER_NAME[l]}</button>`).join("");
+  const et = document.getElementById("editToggle");
+  et.setAttribute("aria-pressed", state.edit); et.classList.toggle("on", state.edit);
+  document.getElementById("formTitle").textContent = `Registration form · ${LAYER_NAME[state.layer]}${state.layer === "product" ? "" : " (with product defaults)"}`;
+  document.getElementById("yamlTitle").textContent = `Saved overlay · ${LAYER_NAME[state.layer]}`;
+  document.getElementById("yaml").textContent = yamlOf(state.layer);
+  renderForm(); renderInspector();
+  document.getElementById("editorView").hidden = state.tab !== "editor";
+  document.getElementById("typesView").hidden = state.tab !== "types";
+  document.querySelectorAll(".tabs button").forEach(b => b.setAttribute("aria-selected", b.dataset.tab === state.tab));
+}
+document.getElementById("layers").addEventListener("click", e => { const b = e.target.closest("[data-layer]"); if (b) { state.layer = b.dataset.layer; state.err = []; render(); } });
+document.getElementById("editToggle").addEventListener("click", () => { state.edit = !state.edit; render(); });
+document.querySelector(".tabs").addEventListener("click", e => { const b = e.target.closest("[data-tab]"); if (b) { state.tab = b.dataset.tab; render(); } });
+const form = document.getElementById("form");
+const pick = e => { const t = e.target.closest(".field"); if (state.edit && t && !e.target.closest("[data-live],[data-pick]") ) { state.sel = t.dataset.key; state.err = []; render(); } };
+form.addEventListener("click", pick);
+form.addEventListener("keydown", e => { if (state.edit && (e.key === "Enter" || e.key === " ") && e.target.classList.contains("field")) { e.preventDefault(); pick(e); } });
+form.addEventListener("input", e => {
+  if (e.target.dataset.live === "has_allergies") { state.live.has_allergies = e.target.checked; if (!state.edit) renderForm(); }
+  if (e.target.dataset.live === "age") { state.live.ages = Number(e.target.value); const v = document.getElementById("ageVal"); if (v) v.textContent = e.target.value; }
+});
+form.addEventListener("click", e => {
+  const c = e.target.closest("[data-pick]"); if (!c) return;
+  const v = c.dataset.pick, p = state.live.picked; const i = p.indexOf(v); if (i >= 0) p.splice(i, 1); else p.push(v);
+  if (c.tagName === "BUTTON") c.setAttribute("aria-pressed", i < 0);
+});
+render();
+</script>

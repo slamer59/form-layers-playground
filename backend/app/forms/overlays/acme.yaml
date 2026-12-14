@@ -1,0 +1,68 @@
+registration:
+  fields:
+    email:
+      label: Work email
+      required: true
+    age:
+      widget: slider
+      span: 2
+      min: 18.0
+    allergies:
+      widget: multiselect
+      choices:
+      - gluten
+      - peanuts
+    comment:
+      hidden: true
+  order:
+  - name
+  - email
+  - age
+  - has_allergies
+  - allergies
+  layout:
+  - columns: 2
+    fields:
+    - name
+    - email
+  - columns: 3
+    fields:
+    - age
+    - has_allergies
+    - comment
+  - fields:
+    - allergies
+feedback:
+  fields:
+    rating:
+      min: 3
+      widget: slider
+      label: How did we do?
+    message:
+      placeholder: Tell us more
+nasty:
+  fields:
+    quantity:
+      max: 5
+      widget: slider
+    tags:
+      choices:
+      - a
+      - b
+      widget: multiselect
+    mode:
+      widget: radio
+address:
+  fields:
+    address:
+      span: 2
+      label: Delivery address
+    address.cedex:
+      label: CEDEX code
+    address.unit:
+      label: Apartment or unit
+  layout:
+  - columns: 3
+    fields:
+    - name
+    - address

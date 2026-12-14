@@ -1,0 +1,30 @@
+#!/bin/sh
+# Fast pre-commit checks for this repo (no network, no dev servers).
+# Enable with: git config core.hooksPath .githooks
+# Bypass in emergencies with: git commit --no-verify
+set -eu
+
+SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+ROOT=$(CDPATH= cd -- "$SCRIPT_DIR/.." && pwd)
+cd "$ROOT"
+
+step=0
+run() {
+  step=$((step + 1))
+  label=$1
+  shift
+  printf '\n==> [%s] %s\n' "$step" "$label"
+  if "$@"; then
+    printf '==> [%s] ok\n' "$step"
+  else
+    status=$?
+    printf '\nFAILED: %s (exit %s). Fix it, or bypass once with: git commit --no-verify\n\n' "$label" "$status" >&2
+    exit "$status"
+  fi
+}
+
+run "frontend types (tsc -b)" sh -c 'cd frontend && bunx tsc -b'
+run "frontend tests (vitest)" sh -c 'cd frontend && bunx vitest run'
+run "backend tests (pytest)" sh -c 'cd backend && uv run pytest -q'
+
+printf '\nAll pre-commit checks passed.\n'

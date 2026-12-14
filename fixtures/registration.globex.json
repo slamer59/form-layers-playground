@@ -1,0 +1,256 @@
+{
+  "schema": {
+    "properties": {
+      "name": {
+        "minLength": 1,
+        "title": "Name",
+        "type": "string"
+      },
+      "email": {
+        "default": null,
+        "title": "Email",
+        "type": "string"
+      },
+      "age": {
+        "maximum": 120,
+        "minimum": 0,
+        "title": "Age",
+        "type": "integer"
+      },
+      "has_allergies": {
+        "default": false,
+        "title": "I have allergies",
+        "type": "boolean"
+      },
+      "allergies": {
+        "items": {
+          "enum": [
+            "gluten",
+            "peanuts",
+            "lactose",
+            "shellfish",
+            "eggs",
+            "soy"
+          ],
+          "type": "string"
+        },
+        "title": "Which ones?",
+        "type": "array"
+      },
+      "comment": {
+        "default": null,
+        "title": "Comment",
+        "type": "string"
+      }
+    },
+    "required": [
+      "name",
+      "age"
+    ],
+    "title": "Registration__globex",
+    "type": "object",
+    "allOf": [
+      {
+        "if": {
+          "properties": {
+            "has_allergies": {
+              "const": true
+            }
+          },
+          "required": [
+            "has_allergies"
+          ]
+        },
+        "then": {
+          "required": [
+            "allergies"
+          ],
+          "properties": {
+            "allergies": {
+              "minItems": 1
+            }
+          }
+        }
+      }
+    ]
+  },
+  "uischema": {
+    "type": "VerticalLayout",
+    "elements": [
+      {
+        "type": "Control",
+        "scope": "#/properties/name",
+        "options": {
+          "widget": "input"
+        }
+      },
+      {
+        "type": "Control",
+        "scope": "#/properties/email",
+        "options": {
+          "widget": "input",
+          "placeholder": "you@company.com"
+        }
+      },
+      {
+        "type": "Control",
+        "scope": "#/properties/age",
+        "options": {
+          "widget": "input"
+        }
+      },
+      {
+        "type": "Control",
+        "scope": "#/properties/has_allergies",
+        "options": {
+          "widget": "checkbox"
+        }
+      },
+      {
+        "type": "Control",
+        "scope": "#/properties/allergies",
+        "options": {
+          "widget": "checkboxes"
+        },
+        "rule": {
+          "effect": "SHOW",
+          "condition": {
+            "scope": "#",
+            "schema": {
+              "properties": {
+                "has_allergies": {
+                  "const": true
+                }
+              },
+              "required": [
+                "has_allergies"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "type": "Control",
+        "scope": "#/properties/comment",
+        "options": {
+          "widget": "textarea"
+        }
+      }
+    ]
+  },
+  "rjsf": {
+    "schema": {
+      "properties": {
+        "name": {
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "email": {
+          "title": "Email",
+          "type": "string"
+        },
+        "age": {
+          "maximum": 120,
+          "minimum": 0,
+          "title": "Age",
+          "type": "integer"
+        },
+        "has_allergies": {
+          "default": false,
+          "title": "I have allergies",
+          "type": "boolean"
+        },
+        "comment": {
+          "title": "Comment",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "age"
+      ],
+      "title": "Registration__globex",
+      "type": "object",
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "has_allergies": {
+                "const": true
+              }
+            },
+            "required": [
+              "has_allergies"
+            ]
+          },
+          "then": {
+            "required": [
+              "allergies"
+            ],
+            "properties": {
+              "allergies": {
+                "minItems": 1
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "has_allergies": {
+                "const": true
+              }
+            },
+            "required": [
+              "has_allergies"
+            ]
+          },
+          "then": {
+            "properties": {
+              "allergies": {
+                "items": {
+                  "enum": [
+                    "gluten",
+                    "peanuts",
+                    "lactose",
+                    "shellfish",
+                    "eggs",
+                    "soy"
+                  ],
+                  "type": "string"
+                },
+                "title": "Which ones?",
+                "type": "array",
+                "uniqueItems": true
+              }
+            }
+          }
+        }
+      ]
+    },
+    "uiSchema": {
+      "email": {
+        "ui:placeholder": "you@company.com"
+      },
+      "has_allergies": {
+        "ui:widget": "checkbox"
+      },
+      "allergies": {
+        "ui:widget": "checkboxes"
+      },
+      "comment": {
+        "ui:widget": "textarea"
+      },
+      "ui:order": [
+        "name",
+        "email",
+        "age",
+        "has_allergies",
+        "allergies",
+        "comment",
+        "*"
+      ]
+    }
+  }
+}

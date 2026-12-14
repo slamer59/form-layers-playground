@@ -1,0 +1,310 @@
+{
+  "schema": {
+    "properties": {
+      "name": {
+        "minLength": 1,
+        "title": "Name",
+        "type": "string"
+      },
+      "email": {
+        "title": "Email",
+        "type": "string"
+      },
+      "age": {
+        "maximum": 120,
+        "minimum": 18,
+        "title": "Age",
+        "type": "integer"
+      },
+      "has_allergies": {
+        "default": false,
+        "title": "I have allergies",
+        "type": "boolean"
+      },
+      "allergies": {
+        "items": {
+          "enum": [
+            "gluten",
+            "peanuts"
+          ],
+          "type": "string"
+        },
+        "title": "Which ones?",
+        "type": "array"
+      },
+      "comment": {
+        "default": null,
+        "title": "Comment",
+        "x-ui": {
+          "widget": "textarea"
+        },
+        "type": "string"
+      }
+    },
+    "required": [
+      "name",
+      "email",
+      "age"
+    ],
+    "title": "Registration__acme",
+    "type": "object",
+    "allOf": [
+      {
+        "if": {
+          "properties": {
+            "has_allergies": {
+              "const": true
+            }
+          },
+          "required": [
+            "has_allergies"
+          ]
+        },
+        "then": {
+          "required": [
+            "allergies"
+          ],
+          "properties": {
+            "allergies": {
+              "minItems": 1
+            }
+          }
+        }
+      }
+    ]
+  },
+  "uischema": {
+    "type": "VerticalLayout",
+    "elements": [
+      {
+        "type": "HorizontalLayout",
+        "elements": [
+          {
+            "type": "Control",
+            "scope": "#/properties/name",
+            "options": {
+              "widget": "input"
+            }
+          },
+          {
+            "type": "Control",
+            "scope": "#/properties/email",
+            "label": "Work email",
+            "options": {
+              "widget": "input",
+              "placeholder": "you@company.com"
+            }
+          }
+        ],
+        "options": {
+          "columns": 2,
+          "spans": [
+            1,
+            1
+          ]
+        }
+      },
+      {
+        "type": "HorizontalLayout",
+        "elements": [
+          {
+            "type": "Control",
+            "scope": "#/properties/age",
+            "options": {
+              "widget": "slider"
+            }
+          },
+          {
+            "type": "Control",
+            "scope": "#/properties/has_allergies",
+            "options": {
+              "widget": "checkbox"
+            }
+          }
+        ],
+        "options": {
+          "columns": 3,
+          "spans": [
+            2,
+            1
+          ]
+        }
+      },
+      {
+        "type": "HorizontalLayout",
+        "elements": [
+          {
+            "type": "Control",
+            "scope": "#/properties/allergies",
+            "options": {
+              "widget": "multiselect"
+            },
+            "rule": {
+              "effect": "SHOW",
+              "condition": {
+                "scope": "#",
+                "schema": {
+                  "properties": {
+                    "has_allergies": {
+                      "const": true
+                    }
+                  },
+                  "required": [
+                    "has_allergies"
+                  ]
+                }
+              }
+            }
+          }
+        ],
+        "options": {
+          "columns": 1,
+          "spans": [
+            1
+          ]
+        }
+      }
+    ]
+  },
+  "rjsf": {
+    "schema": {
+      "properties": {
+        "name": {
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "email": {
+          "title": "Email",
+          "type": "string"
+        },
+        "age": {
+          "maximum": 120,
+          "minimum": 18,
+          "title": "Age",
+          "type": "integer"
+        },
+        "has_allergies": {
+          "default": false,
+          "title": "I have allergies",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "name",
+        "email",
+        "age"
+      ],
+      "title": "Registration__acme",
+      "type": "object",
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "has_allergies": {
+                "const": true
+              }
+            },
+            "required": [
+              "has_allergies"
+            ]
+          },
+          "then": {
+            "required": [
+              "allergies"
+            ],
+            "properties": {
+              "allergies": {
+                "minItems": 1
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "has_allergies": {
+                "const": true
+              }
+            },
+            "required": [
+              "has_allergies"
+            ]
+          },
+          "then": {
+            "properties": {
+              "allergies": {
+                "items": {
+                  "enum": [
+                    "gluten",
+                    "peanuts"
+                  ],
+                  "type": "string"
+                },
+                "title": "Which ones?",
+                "type": "array",
+                "uniqueItems": true
+              }
+            }
+          }
+        }
+      ]
+    },
+    "uiSchema": {
+      "email": {
+        "ui:title": "Work email",
+        "ui:placeholder": "you@company.com"
+      },
+      "age": {
+        "ui:widget": "range"
+      },
+      "has_allergies": {
+        "ui:widget": "checkbox"
+      },
+      "allergies": {
+        "ui:widget": "multiselect"
+      },
+      "ui:order": [
+        "name",
+        "email",
+        "age",
+        "has_allergies",
+        "allergies",
+        "*"
+      ],
+      "ui:layout": [
+        {
+          "columns": 2,
+          "fields": [
+            "name",
+            "email"
+          ],
+          "spans": [
+            1,
+            1
+          ]
+        },
+        {
+          "columns": 3,
+          "fields": [
+            "age",
+            "has_allergies"
+          ],
+          "spans": [
+            2,
+            1
+          ]
+        },
+        {
+          "columns": 1,
+          "fields": [
+            "allergies"
+          ],
+          "spans": [
+            1
+          ]
+        }
+      ]
+    }
+  }
+}

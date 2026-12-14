@@ -1,0 +1,11 @@
+# Remaining work (finish now, no questions; commit small, own paths only)
+
+Repo: this directory. `bun run dev` starts API :8000 and web :5173. Read CONTRACT.md first.
+Checks that must stay green: `cd backend && uv run pytest -q` (90), `cd frontend && bun run build && bunx vitest run` (238), `bun run a11y` in frontend (0 violations, needs dev servers).
+Never leave test data in backend/app/forms/overlays/*.yaml (editor saves write there): `git checkout` them only AFTER committing intentional edits.
+
+1. STEPPER (uncommitted files in frontend/src/components/stepper/*, components/ui/stepper.tsx, stepper-sortable.tsx, pages/StepperPage.tsx): review, make `bun run build` + vitest green, then commit. It must be a shadcn-style composable component (data-slot, cn, cva; primitives in components/ui/stepper.tsx) with two demos under sidebar group "Custom shadcn widgets": side bar and top draggable (dnd-kit, keyboard accessible, aria-current=step). Add both pages to scripts/a11y.mjs PAGES and fix any axe violation. Routes /stepper/side and /stepper/top exist.
+2. NESTED RULES IN RENDERERS (backend done, commit 909f6df): src/renderers/tanstack/uischema.ts and src/renderers/jsonforms/renderers/discriminated.tsx ignore `options.detail` (nested Controls) so nested labels, SHOW rules and hidden are not applied. Make /f/address/acme work in all 3 renderers: FR tick has_cedex -> cedex appears and is required; US apartment -> unit; JP building -> building_name; ship_to_other -> billing address block. Add tests.
+3. UI READS THE PYTHON CATALOGUE: replace the hardcoded WIDGETS in frontend/src/editor/overlay.ts, src/lib/widgets.ts and the types table with GET /api/types and GET /api/forms/{form}/fields (see backend/app/forms/catalog.py). The inspector must be able to select nested fields (dotted keys, `path` in the catalogue).
+4. MISSING WIDGETS (status partial/planned in src/lib/widgets.ts): combobox with search, date picker with shadcn Calendar, RJSF switch, multi-select in RJSF; then Input OTP, Toggle, Toggle Group, Native Select, Input Group (registry in backend/app/forms/layers.py WIDGETS + catalog + the 3 renderers).
+5. PRE-COMMIT HOOK: `.githooks/pre-commit` running tsc build, vitest and pytest (fast checks), `git config core.hooksPath .githooks`; document in CONTRACT.md.

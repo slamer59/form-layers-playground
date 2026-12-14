@@ -1,0 +1,55 @@
+%% GraphQL request lifecycle for form-layers-playground.
+%% Render: npx -y @mermaid-js/mermaid-cli -i sequence-graphql.mmd -o sequence-graphql.png -w 1800 -b white
+sequenceDiagram
+  autonumber
+  actor U as Form admin / user
+  participant W as FormWorkbench
+  participant F as lib/api.ts<br/>Api facade
+  participant G as api.graphql.ts<br/>GraphQL transport
+  participant D as graphql-devtools.ts<br/>DEV recorder
+  participant A as GraphQL API :8001<br/>adapter_graphql.py
+  participant S as store.py<br/>overlay repository
+  participant L as layers.py<br/>overlay resolver
+  participant E as exporters.py<br/>RJSF exporter
+
+  U->>W: edit form
+  W->>F: getSpec(form, client)
+  F->>G: delegate (transport = graphql)
+  G->>A: POST /graphql · query Spec
+  A->>S: resolve(form, client, showHidden)
+  S->>L: merge + check + resolve
+  L-->>S: model · schema · uischema
+  S-->>A: ResolvedForm (cached by version)
+  A->>E: to_rjsf(resolved)
+  E-->>A: {schema, uiSchema}
+  A-->>G: data.spec
+  G->>D: record call (operation, ms, ok)
+  G-->>F: Spec normalised to REST shapes
+  F-->>W: Spec
+  W-->>U: render (TanStack / JSON Forms / RJSF)
+
+  Note over U,E: User edits, then saves
+
+  W->>F: saveOverlay(client, form, overlay)
+  F->>G: delegate
+  G->>A: POST /graphql · mutation SaveOverlay
+  A->>S: save_overlay(overlay)
+  S->>L: check_overlay (tighten-only)
+  L-->>S: [] or errors
+  alt errors
+    S-->>A: {version, errors}
+    A-->>G: GraphQL errors
+    G->>D: record call (ok = false)
+    G-->>F: refusal with reasons
+    F-->>W: refusal with reasons
+  else ok
+    S->>S: write client YAML, version++, clear cache
+    S-->>A: {version, errors: []}
+    A-->>G: data.saveOverlay
+    G->>D: record call (ok = true)
+    G-->>F: {version}
+    F-->>W: {version}
+  end
+
+  Note over G,D: DEV only: localStorage ring + BroadcastChannel
+  D-->>D: GraphQLCallsPanel reads history and live calls

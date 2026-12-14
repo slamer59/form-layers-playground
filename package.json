@@ -1,0 +1,16 @@
+{
+  "name": "form-layers-playground",
+  "private": true,
+  "scripts": {
+    "dev": "concurrently -k -n api,web -c cyan,magenta \"bun run dev:api\" \"bun run dev:web\"",
+    "dev:api": "cd backend && uv run fastapi dev app/main.py --port 8000",
+    "dev:graphql": "cd backend && uv run uvicorn app.main_graphql:app --port 8001 --reload",
+    "dev:web": "cd frontend && bun run dev",
+    "test": "cd backend && uv run pytest && cd ../frontend && bunx vitest run",
+    "fixtures": "cd backend && PYTHONPATH=. uv run python scripts/export_fixtures.py",
+    "a11y": "cd frontend && bun run a11y"
+  },
+  "devDependencies": {
+    "concurrently": "^10.0.6"
+  }
+}

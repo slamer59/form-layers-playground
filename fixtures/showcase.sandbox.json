@@ -1,0 +1,1188 @@
+{
+  "schema": {
+    "$defs": {
+      "DeAddress": {
+        "properties": {
+          "country": {
+            "const": "DE",
+            "title": "Country",
+            "type": "string"
+          },
+          "street": {
+            "minLength": 1,
+            "title": "Street and number",
+            "type": "string"
+          },
+          "postal_code": {
+            "pattern": "^\\d{5}$",
+            "title": "Postleitzahl",
+            "type": "string",
+            "x-ui": {
+              "placeholder": "10115"
+            }
+          },
+          "city": {
+            "minLength": 1,
+            "title": "City",
+            "type": "string",
+            "x-ui": {
+              "span": 2
+            }
+          }
+        },
+        "required": [
+          "country",
+          "street",
+          "postal_code",
+          "city"
+        ],
+        "title": "Germany",
+        "type": "object",
+        "x-ui": {
+          "layout": [
+            {
+              "columns": 3,
+              "fields": [
+                "postal_code",
+                "city"
+              ]
+            }
+          ]
+        }
+      },
+      "FrAddress": {
+        "properties": {
+          "country": {
+            "const": "FR",
+            "title": "Country",
+            "type": "string"
+          },
+          "street": {
+            "minLength": 1,
+            "title": "Street",
+            "type": "string",
+            "x-ui": {
+              "placeholder": "12 rue de Rivoli"
+            }
+          },
+          "postal_code": {
+            "pattern": "^\\d{5}$",
+            "title": "Postal code",
+            "type": "string",
+            "x-ui": {
+              "placeholder": "75001",
+              "span": 1
+            }
+          },
+          "city": {
+            "minLength": 1,
+            "title": "City",
+            "type": "string"
+          },
+          "has_cedex": {
+            "default": false,
+            "title": "Business address (CEDEX)",
+            "type": "boolean"
+          },
+          "cedex": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "CEDEX",
+            "x-ui": {
+              "placeholder": "CEDEX 09"
+            }
+          }
+        },
+        "required": [
+          "country",
+          "street",
+          "postal_code",
+          "city"
+        ],
+        "title": "France",
+        "type": "object",
+        "x-ui": {
+          "layout": [
+            {
+              "columns": 2,
+              "fields": [
+                "postal_code",
+                "city"
+              ]
+            }
+          ]
+        }
+      },
+      "JpAddress": {
+        "properties": {
+          "country": {
+            "const": "JP",
+            "title": "Country",
+            "type": "string"
+          },
+          "prefecture": {
+            "enum": [
+              "Tokyo",
+              "Osaka",
+              "Kyoto",
+              "Hokkaido",
+              "Fukuoka",
+              "Aichi"
+            ],
+            "title": "Prefecture",
+            "type": "string",
+            "x-ui": {
+              "widget": "select"
+            }
+          },
+          "city": {
+            "minLength": 1,
+            "title": "City",
+            "type": "string"
+          },
+          "street": {
+            "minLength": 1,
+            "title": "Street",
+            "type": "string"
+          },
+          "postal_code": {
+            "pattern": "^\\d{3}-\\d{4}$",
+            "title": "Postal code",
+            "type": "string",
+            "x-ui": {
+              "placeholder": "150-0002"
+            }
+          },
+          "building": {
+            "default": false,
+            "title": "Building or apartment block",
+            "type": "boolean"
+          },
+          "building_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Building name",
+            "x-ui": {
+              "placeholder": "Hikari Heights"
+            }
+          }
+        },
+        "required": [
+          "country",
+          "prefecture",
+          "city",
+          "street",
+          "postal_code"
+        ],
+        "title": "Japan",
+        "type": "object",
+        "x-ui": {
+          "layout": [
+            {
+              "columns": 2,
+              "fields": [
+                "postal_code",
+                "prefecture"
+              ]
+            },
+            {
+              "columns": 2,
+              "fields": [
+                "city",
+                "street"
+              ]
+            }
+          ]
+        }
+      },
+      "UsAddress": {
+        "properties": {
+          "country": {
+            "const": "US",
+            "title": "Country",
+            "type": "string"
+          },
+          "street": {
+            "minLength": 1,
+            "title": "Street address",
+            "type": "string"
+          },
+          "city": {
+            "minLength": 1,
+            "title": "City",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "CA",
+              "NY",
+              "TX",
+              "WA",
+              "FL",
+              "IL"
+            ],
+            "title": "State",
+            "type": "string",
+            "x-ui": {
+              "widget": "select"
+            }
+          },
+          "zip": {
+            "pattern": "^\\d{5}(-\\d{4})?$",
+            "title": "ZIP code",
+            "type": "string",
+            "x-ui": {
+              "placeholder": "78701 or 78701-1234"
+            }
+          },
+          "apartment": {
+            "default": false,
+            "title": "Apartment or suite",
+            "type": "boolean"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Unit",
+            "x-ui": {
+              "placeholder": "Apt 4B"
+            }
+          }
+        },
+        "required": [
+          "country",
+          "street",
+          "city",
+          "state",
+          "zip"
+        ],
+        "title": "United States",
+        "type": "object",
+        "x-ui": {
+          "layout": [
+            {
+              "columns": 2,
+              "fields": [
+                "city",
+                "state"
+              ]
+            },
+            {
+              "columns": 2,
+              "fields": [
+                "zip"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "description": "Every widget of the registry (layers.WIDGETS) once, with its default UI.\nTitles name the widget so each renderer's output can be compared side by side.",
+    "properties": {
+      "input_text": {
+        "default": "",
+        "title": "Input (text)",
+        "type": "string"
+      },
+      "input_number": {
+        "default": 42,
+        "title": "Input (number)",
+        "type": "integer"
+      },
+      "textarea": {
+        "default": "",
+        "title": "Textarea",
+        "type": "string"
+      },
+      "password": {
+        "default": "",
+        "title": "Password",
+        "type": "string"
+      },
+      "slider": {
+        "default": 30,
+        "maximum": 100,
+        "minimum": 0,
+        "title": "Slider",
+        "type": "integer"
+      },
+      "checkbox": {
+        "default": false,
+        "title": "Checkbox",
+        "type": "boolean"
+      },
+      "switch": {
+        "default": true,
+        "title": "Switch",
+        "type": "boolean"
+      },
+      "radio": {
+        "default": "medium",
+        "enum": [
+          "small",
+          "medium",
+          "large"
+        ],
+        "title": "Radio group",
+        "type": "string"
+      },
+      "select": {
+        "default": "fr",
+        "enum": [
+          "fr",
+          "de",
+          "es",
+          "it",
+          "nl",
+          "pt"
+        ],
+        "title": "Select",
+        "type": "string"
+      },
+      "combobox": {
+        "default": "python",
+        "enum": [
+          "python",
+          "typescript",
+          "rust",
+          "go",
+          "zig"
+        ],
+        "title": "Combobox",
+        "type": "string"
+      },
+      "checkboxes": {
+        "items": {
+          "enum": [
+            "red",
+            "green",
+            "blue"
+          ],
+          "type": "string"
+        },
+        "title": "Checkboxes",
+        "type": "array"
+      },
+      "multiselect": {
+        "items": {
+          "enum": [
+            "red",
+            "green",
+            "blue",
+            "yellow",
+            "black"
+          ],
+          "type": "string"
+        },
+        "title": "Multi-select",
+        "type": "array"
+      },
+      "date_": {
+        "default": null,
+        "title": "Date",
+        "format": "date",
+        "type": "string"
+      },
+      "input_otp": {
+        "default": "",
+        "pattern": "^\\d{0,6}$",
+        "title": "Input OTP",
+        "type": "string"
+      },
+      "input_group": {
+        "default": "acme",
+        "title": "Input group (URL)",
+        "type": "string"
+      },
+      "toggle": {
+        "default": false,
+        "title": "Toggle",
+        "type": "boolean"
+      },
+      "toggle_group": {
+        "default": "center",
+        "enum": [
+          "left",
+          "center",
+          "right"
+        ],
+        "title": "Toggle group",
+        "type": "string"
+      },
+      "native_select": {
+        "default": "medium",
+        "enum": [
+          "small",
+          "medium",
+          "large"
+        ],
+        "title": "Native select",
+        "type": "string"
+      },
+      "address": {
+        "discriminator": {
+          "mapping": {
+            "DE": "#/$defs/DeAddress",
+            "FR": "#/$defs/FrAddress",
+            "JP": "#/$defs/JpAddress",
+            "US": "#/$defs/UsAddress"
+          },
+          "propertyName": "country"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/$defs/FrAddress"
+          },
+          {
+            "$ref": "#/$defs/DeAddress"
+          },
+          {
+            "$ref": "#/$defs/UsAddress"
+          },
+          {
+            "$ref": "#/$defs/JpAddress"
+          }
+        ],
+        "title": "Address"
+      }
+    },
+    "required": [
+      "address"
+    ],
+    "title": "Showcase",
+    "type": "object"
+  },
+  "uischema": {
+    "type": "VerticalLayout",
+    "elements": [
+      {
+        "type": "Control",
+        "scope": "#/properties/input_text",
+        "options": {
+          "widget": "input",
+          "placeholder": "Type here"
+        }
+      },
+      {
+        "type": "Control",
+        "scope": "#/properties/input_number",
+        "options": {
+          "widget": "input"
+        }
+      },
+      {
+        "type": "Control",
+        "scope": "#/properties/textarea",
+        "options": {
+          "widget": "textarea"
+        }
+      },
+      {
+        "type": "Control",
+        "scope": "#/properties/password",
+        "options": {
+          "widget": "password"
+        }
+      },
+      {
+        "type": "Control",
+        "scope": "#/properties/slider",
+        "options": {
+          "widget": "slider"
+        }
+      },
+      {
+        "type": "Control",
+        "scope": "#/properties/checkbox",
+        "options": {
+          "widget": "checkbox"
+        }
+      },
+      {
+        "type": "Control",
+        "scope": "#/properties/switch",
+        "options": {
+          "widget": "switch"
+        }
+      },
+      {
+        "type": "Control",
+        "scope": "#/properties/radio",
+        "options": {
+          "widget": "radio"
+        }
+      },
+      {
+        "type": "Control",
+        "scope": "#/properties/select",
+        "options": {
+          "widget": "select"
+        }
+      },
+      {
+        "type": "Control",
+        "scope": "#/properties/combobox",
+        "options": {
+          "widget": "combobox"
+        }
+      },
+      {
+        "type": "Control",
+        "scope": "#/properties/checkboxes",
+        "options": {
+          "widget": "checkboxes"
+        }
+      },
+      {
+        "type": "Control",
+        "scope": "#/properties/multiselect",
+        "options": {
+          "widget": "multiselect"
+        }
+      },
+      {
+        "type": "Control",
+        "scope": "#/properties/date_",
+        "options": {
+          "widget": "date"
+        }
+      },
+      {
+        "type": "Control",
+        "scope": "#/properties/input_otp",
+        "options": {
+          "widget": "input-otp",
+          "placeholder": "123456"
+        }
+      },
+      {
+        "type": "Control",
+        "scope": "#/properties/input_group",
+        "options": {
+          "widget": "input-group",
+          "placeholder": "example.com"
+        }
+      },
+      {
+        "type": "Control",
+        "scope": "#/properties/toggle",
+        "options": {
+          "widget": "toggle"
+        }
+      },
+      {
+        "type": "Control",
+        "scope": "#/properties/toggle_group",
+        "options": {
+          "widget": "toggle-group"
+        }
+      },
+      {
+        "type": "Control",
+        "scope": "#/properties/native_select",
+        "options": {
+          "widget": "native-select"
+        }
+      },
+      {
+        "type": "Control",
+        "scope": "#/properties/address",
+        "options": {
+          "widget": "select"
+        }
+      }
+    ]
+  },
+  "rjsf": {
+    "schema": {
+      "$defs": {
+        "DeAddress": {
+          "properties": {
+            "country": {
+              "const": "DE",
+              "title": "Country",
+              "type": "string"
+            },
+            "street": {
+              "minLength": 1,
+              "title": "Street and number",
+              "type": "string"
+            },
+            "postal_code": {
+              "pattern": "^\\d{5}$",
+              "title": "Postleitzahl",
+              "type": "string",
+              "x-ui": {
+                "placeholder": "10115"
+              }
+            },
+            "city": {
+              "minLength": 1,
+              "title": "City",
+              "type": "string",
+              "x-ui": {
+                "span": 2
+              }
+            }
+          },
+          "required": [
+            "country",
+            "street",
+            "postal_code",
+            "city"
+          ],
+          "title": "Germany",
+          "type": "object",
+          "x-ui": {
+            "layout": [
+              {
+                "columns": 3,
+                "fields": [
+                  "postal_code",
+                  "city"
+                ]
+              }
+            ]
+          }
+        },
+        "FrAddress": {
+          "properties": {
+            "country": {
+              "const": "FR",
+              "title": "Country",
+              "type": "string"
+            },
+            "street": {
+              "minLength": 1,
+              "title": "Street",
+              "type": "string",
+              "x-ui": {
+                "placeholder": "12 rue de Rivoli"
+              }
+            },
+            "postal_code": {
+              "pattern": "^\\d{5}$",
+              "title": "Postal code",
+              "type": "string",
+              "x-ui": {
+                "placeholder": "75001",
+                "span": 1
+              }
+            },
+            "city": {
+              "minLength": 1,
+              "title": "City",
+              "type": "string"
+            },
+            "has_cedex": {
+              "default": false,
+              "title": "Business address (CEDEX)",
+              "type": "boolean"
+            },
+            "cedex": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "CEDEX",
+              "x-ui": {
+                "placeholder": "CEDEX 09"
+              }
+            }
+          },
+          "required": [
+            "country",
+            "street",
+            "postal_code",
+            "city"
+          ],
+          "title": "France",
+          "type": "object",
+          "x-ui": {
+            "layout": [
+              {
+                "columns": 2,
+                "fields": [
+                  "postal_code",
+                  "city"
+                ]
+              }
+            ]
+          }
+        },
+        "JpAddress": {
+          "properties": {
+            "country": {
+              "const": "JP",
+              "title": "Country",
+              "type": "string"
+            },
+            "prefecture": {
+              "enum": [
+                "Tokyo",
+                "Osaka",
+                "Kyoto",
+                "Hokkaido",
+                "Fukuoka",
+                "Aichi"
+              ],
+              "title": "Prefecture",
+              "type": "string",
+              "x-ui": {
+                "widget": "select"
+              }
+            },
+            "city": {
+              "minLength": 1,
+              "title": "City",
+              "type": "string"
+            },
+            "street": {
+              "minLength": 1,
+              "title": "Street",
+              "type": "string"
+            },
+            "postal_code": {
+              "pattern": "^\\d{3}-\\d{4}$",
+              "title": "Postal code",
+              "type": "string",
+              "x-ui": {
+                "placeholder": "150-0002"
+              }
+            },
+            "building": {
+              "default": false,
+              "title": "Building or apartment block",
+              "type": "boolean"
+            },
+            "building_name": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Building name",
+              "x-ui": {
+                "placeholder": "Hikari Heights"
+              }
+            }
+          },
+          "required": [
+            "country",
+            "prefecture",
+            "city",
+            "street",
+            "postal_code"
+          ],
+          "title": "Japan",
+          "type": "object",
+          "x-ui": {
+            "layout": [
+              {
+                "columns": 2,
+                "fields": [
+                  "postal_code",
+                  "prefecture"
+                ]
+              },
+              {
+                "columns": 2,
+                "fields": [
+                  "city",
+                  "street"
+                ]
+              }
+            ]
+          }
+        },
+        "UsAddress": {
+          "properties": {
+            "country": {
+              "const": "US",
+              "title": "Country",
+              "type": "string"
+            },
+            "street": {
+              "minLength": 1,
+              "title": "Street address",
+              "type": "string"
+            },
+            "city": {
+              "minLength": 1,
+              "title": "City",
+              "type": "string"
+            },
+            "state": {
+              "enum": [
+                "CA",
+                "NY",
+                "TX",
+                "WA",
+                "FL",
+                "IL"
+              ],
+              "title": "State",
+              "type": "string",
+              "x-ui": {
+                "widget": "select"
+              }
+            },
+            "zip": {
+              "pattern": "^\\d{5}(-\\d{4})?$",
+              "title": "ZIP code",
+              "type": "string",
+              "x-ui": {
+                "placeholder": "78701 or 78701-1234"
+              }
+            },
+            "apartment": {
+              "default": false,
+              "title": "Apartment or suite",
+              "type": "boolean"
+            },
+            "unit": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Unit",
+              "x-ui": {
+                "placeholder": "Apt 4B"
+              }
+            }
+          },
+          "required": [
+            "country",
+            "street",
+            "city",
+            "state",
+            "zip"
+          ],
+          "title": "United States",
+          "type": "object",
+          "x-ui": {
+            "layout": [
+              {
+                "columns": 2,
+                "fields": [
+                  "city",
+                  "state"
+                ]
+              },
+              {
+                "columns": 2,
+                "fields": [
+                  "zip"
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "description": "Every widget of the registry (layers.WIDGETS) once, with its default UI.\nTitles name the widget so each renderer's output can be compared side by side.",
+      "properties": {
+        "input_text": {
+          "default": "",
+          "title": "Input (text)",
+          "type": "string"
+        },
+        "input_number": {
+          "default": 42,
+          "title": "Input (number)",
+          "type": "integer"
+        },
+        "textarea": {
+          "default": "",
+          "title": "Textarea",
+          "type": "string"
+        },
+        "password": {
+          "default": "",
+          "title": "Password",
+          "type": "string"
+        },
+        "slider": {
+          "default": 30,
+          "maximum": 100,
+          "minimum": 0,
+          "title": "Slider",
+          "type": "integer"
+        },
+        "checkbox": {
+          "default": false,
+          "title": "Checkbox",
+          "type": "boolean"
+        },
+        "switch": {
+          "default": true,
+          "title": "Switch",
+          "type": "boolean"
+        },
+        "radio": {
+          "default": "medium",
+          "enum": [
+            "small",
+            "medium",
+            "large"
+          ],
+          "title": "Radio group",
+          "type": "string"
+        },
+        "select": {
+          "default": "fr",
+          "enum": [
+            "fr",
+            "de",
+            "es",
+            "it",
+            "nl",
+            "pt"
+          ],
+          "title": "Select",
+          "type": "string"
+        },
+        "combobox": {
+          "default": "python",
+          "enum": [
+            "python",
+            "typescript",
+            "rust",
+            "go",
+            "zig"
+          ],
+          "title": "Combobox",
+          "type": "string"
+        },
+        "checkboxes": {
+          "items": {
+            "enum": [
+              "red",
+              "green",
+              "blue"
+            ],
+            "type": "string"
+          },
+          "title": "Checkboxes",
+          "type": "array",
+          "uniqueItems": true
+        },
+        "multiselect": {
+          "items": {
+            "enum": [
+              "red",
+              "green",
+              "blue",
+              "yellow",
+              "black"
+            ],
+            "type": "string"
+          },
+          "title": "Multi-select",
+          "type": "array",
+          "uniqueItems": true
+        },
+        "date_": {
+          "title": "Date",
+          "format": "date",
+          "type": "string"
+        },
+        "input_otp": {
+          "default": "",
+          "pattern": "^\\d{0,6}$",
+          "title": "Input OTP",
+          "type": "string"
+        },
+        "input_group": {
+          "default": "acme",
+          "title": "Input group (URL)",
+          "type": "string"
+        },
+        "toggle": {
+          "default": false,
+          "title": "Toggle",
+          "type": "boolean"
+        },
+        "toggle_group": {
+          "default": "center",
+          "enum": [
+            "left",
+            "center",
+            "right"
+          ],
+          "title": "Toggle group",
+          "type": "string"
+        },
+        "native_select": {
+          "default": "medium",
+          "enum": [
+            "small",
+            "medium",
+            "large"
+          ],
+          "title": "Native select",
+          "type": "string"
+        },
+        "address": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/FrAddress"
+            },
+            {
+              "$ref": "#/$defs/DeAddress"
+            },
+            {
+              "$ref": "#/$defs/UsAddress"
+            },
+            {
+              "$ref": "#/$defs/JpAddress"
+            }
+          ],
+          "title": "Address"
+        }
+      },
+      "required": [
+        "address"
+      ],
+      "title": "Showcase",
+      "type": "object"
+    },
+    "uiSchema": {
+      "input_text": {
+        "ui:placeholder": "Type here"
+      },
+      "textarea": {
+        "ui:widget": "textarea"
+      },
+      "password": {
+        "ui:widget": "password"
+      },
+      "slider": {
+        "ui:widget": "range"
+      },
+      "checkbox": {
+        "ui:widget": "checkbox"
+      },
+      "switch": {
+        "ui:widget": "switch"
+      },
+      "radio": {
+        "ui:widget": "radio"
+      },
+      "select": {
+        "ui:widget": "select"
+      },
+      "combobox": {
+        "ui:widget": "combobox"
+      },
+      "checkboxes": {
+        "ui:widget": "checkboxes"
+      },
+      "multiselect": {
+        "ui:widget": "multiselect"
+      },
+      "date_": {
+        "ui:widget": "date"
+      },
+      "input_otp": {
+        "ui:widget": "inputOtp",
+        "ui:placeholder": "123456"
+      },
+      "input_group": {
+        "ui:widget": "inputGroup",
+        "ui:placeholder": "example.com"
+      },
+      "toggle": {
+        "ui:widget": "toggle"
+      },
+      "toggle_group": {
+        "ui:widget": "toggleGroup"
+      },
+      "native_select": {
+        "ui:widget": "nativeSelect"
+      },
+      "address": {
+        "country": {
+          "ui:widget": "hidden"
+        },
+        "street": {
+          "ui:placeholder": "12 rue de Rivoli"
+        },
+        "postal_code": {
+          "ui:placeholder": "75001"
+        },
+        "cedex": {
+          "ui:placeholder": "CEDEX 09"
+        },
+        "state": {
+          "ui:widget": "select"
+        },
+        "zip": {
+          "ui:placeholder": "78701 or 78701-1234"
+        },
+        "unit": {
+          "ui:placeholder": "Apt 4B"
+        },
+        "prefecture": {
+          "ui:widget": "select"
+        },
+        "building_name": {
+          "ui:placeholder": "Hikari Heights"
+        }
+      },
+      "ui:order": [
+        "input_text",
+        "input_number",
+        "textarea",
+        "password",
+        "slider",
+        "checkbox",
+        "switch",
+        "radio",
+        "select",
+        "combobox",
+        "checkboxes",
+        "multiselect",
+        "date_",
+        "input_otp",
+        "input_group",
+        "toggle",
+        "toggle_group",
+        "native_select",
+        "address",
+        "*"
+      ]
+    }
+  }
+}

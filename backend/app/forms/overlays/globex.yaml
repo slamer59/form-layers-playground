@@ -1,0 +1,9 @@
+feedback:
+  fields:
+    topic: {widget: select, label: "Subject"}
+    message: {required: true}
+nasty:
+  fields:
+    title: {label: "Order title"}
+    code: {placeholder: "UPPERCASE"}
+    mode: {widget: select}
